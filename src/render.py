@@ -1,0 +1,194 @@
+"""Build a vertical (1080x1920) video: Arabic text slides + Arabic voice-over."""
+import asyncio
+import glob
+import json
+import math
+import os
+import shutil
+import subprocess
+import sys
+
+import arabic_reshaper
+from bidi.algorithm import get_display
+from PIL import Image, ImageDraw, ImageFont
+
+W, H = 1080, 1920
+FPS = 30
+FONT_CANDIDATES = [
+    "/usr/share/fonts/truetype/amiri/Amiri-Bold.ttf",
+    "/usr/share/fonts/truetype/amiri/Amiri-Regular.ttf",
+    "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf",
+    "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Regular.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+]
+GOLD = (212, 175, 90)
+CREAM = (245, 238, 220)
+
+
+def find_font():
+    for pat in ("Amiri-Bold.ttf", "Amiri-Regular.ttf"):
+        hits = glob.glob(f"/usr/share/fonts/**/{pat}", recursive=True)
+        if hits:
+            return hits[0]
+    for p in FONT_CANDIDATES:
+        if os.path.exists(p):
+            return p
+    hits = glob.glob("/usr/share/fonts/**/*Naskh*Arabic*.ttf", recursive=True)
+    if hits:
+        return hits[0]
+    raise SystemExit("No Arabic font found")
+
+
+from PIL import features
+
+HAS_RAQM = features.check("raqm")
+_RESHAPER = arabic_reshaper.ArabicReshaper(configuration={"support_ligatures": False})
+
+
+def shape(text):
+    """With libraqm Pillow shapes and orders Arabic itself; otherwise do it by hand."""
+    if HAS_RAQM:
+        return text
+    return get_display(_RESHAPER.reshape(text))
+
+
+def wrap(text, font, max_w):
+    lines, cur = [], ""
+    for word in text.split():
+        trial = (cur + " " + word).strip()
+        if font.getlength(shape(trial)) <= max_w or not cur:
+            cur = trial
+        else:
+            lines.append(cur)
+            cur = word
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def background():
+    img = Image.new("RGB", (W, H))
+    px = img.load()
+    for y in range(H):
+        t = y / H
+        r, g, b = int(6 + 10 * t), int(24 + 18 * (1 - abs(2 * t - 1))), int(22 + 14 * t)
+        for x in range(W):
+            px[x, y] = (r, g, b)
+    d = ImageDraw.Draw(img, "RGBA")
+    # eight-point star ornament (two rotated squares) in the corners and centre glow
+    def star(cx, cy, r, a):
+        for rot in (0, math.pi / 4):
+            pts = [(cx + r * math.cos(rot + k * math.pi / 2 + math.pi / 4),
+                    cy + r * math.sin(rot + k * math.pi / 2 + math.pi / 4)) for k in range(4)]
+            d.polygon(pts, outline=GOLD + (a,), width=3)
+    for r in (110, 160, 210):
+        star(W / 2, 330, r, 70)
+    for (cx, cy) in ((0, 0), (W, 0), (0, H), (W, H)):
+        for r in (140, 220, 300):
+            star(cx, cy, r, 45)
+    d.rectangle([60, 60, W - 60, H - 60], outline=GOLD + (90,), width=3)
+    return img
+
+
+def draw_slide(bg, text, font_path, channel, series, kind="body", footer=None):
+    img = bg.copy()
+    d = ImageDraw.Draw(img)
+    f_small = ImageFont.truetype(font_path, 44)
+    d.text((W / 2, 150), shape(series), font=f_small, fill=GOLD, anchor="mm")
+    size = 96 if kind == "title" else 66
+    max_w = W - 220
+    while True:
+        font = ImageFont.truetype(font_path, size)
+        lines = wrap(text, font, max_w)
+        lh = int(size * 1.75)
+        if len(lines) * lh <= 1000 or size <= 44:
+            break
+        size -= 4
+    y0 = H / 2 - (len(lines) * lh) / 2 + lh / 2
+    for i, line in enumerate(lines):
+        d.text((W / 2, y0 + i * lh), shape(line), font=font, fill=CREAM, anchor="mm")
+    if footer:
+        f_src = ImageFont.truetype(font_path, 38)
+        y = H - 330
+        for line in footer:
+            for sub in wrap(line, f_src, W - 200):
+                d.text((W / 2, y), shape(sub), font=f_src, fill=GOLD, anchor="mm")
+                y += 62
+    d.text((W / 2, H - 140), shape(channel), font=f_small, fill=GOLD, anchor="mm")
+    return img
+
+
+async def synth(text, voice, out):
+    import edge_tts
+    last = None
+    for _ in range(4):
+        try:
+            await edge_tts.Communicate(text, voice, rate="-8%").save(out)
+            if os.path.getsize(out) > 0:
+                return
+        except Exception as e:  # network hiccup: retry
+            last = e
+            await asyncio.sleep(2)
+    raise RuntimeError(f"TTS failed: {last}")
+
+
+def duration(path):
+    out = subprocess.check_output(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+         "-of", "default=nw=1:nk=1", path], text=True)
+    return float(out.strip())
+
+
+def run(cmd):
+    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+
+def build_video(topic, cfg, out_path, workdir, silent=False):
+    os.makedirs(workdir, exist_ok=True)
+    font_path = find_font()
+    bg = background()
+    channel, series, voice = cfg["channel"], cfg["series"], cfg["voice"]
+    slides = []
+    for i, seg in enumerate(topic["segments"]):
+        slides.append((seg, "title" if i == 0 else "body", None))
+    src_text = ["المصدر: " + s for s in topic["sources"]]
+    slides.append(("المصادر", "title", src_text))
+    spoken = list(topic["segments"]) + ["المصادر في أسفل الشاشة."]
+
+    clips = []
+    for i, ((text, kind, footer), say) in enumerate(zip(slides, spoken)):
+        png = os.path.join(workdir, f"s{i}.png")
+        draw_slide(bg, text, font_path, channel, series, kind, footer).save(png)
+        mp3 = os.path.join(workdir, f"s{i}.mp3")
+        if silent:
+            dur = max(2.5, len(say) / 13)
+        else:
+            asyncio.run(synth(say, voice, mp3))
+            dur = duration(mp3) + 0.7
+        clip = os.path.join(workdir, f"c{i}.mp4")
+        vf = f"fade=t=in:st=0:d=0.4,fade=t=out:st={dur-0.4:.2f}:d=0.4,format=yuv420p"
+        if silent:
+            audio = ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
+        else:
+            audio = ["-i", mp3]
+        run(["ffmpeg", "-y", "-loop", "1", "-framerate", str(FPS), "-i", png, *audio,
+             "-t", f"{dur:.2f}", "-vf", vf, "-af", "apad", "-c:v", "libx264",
+             "-preset", "veryfast", "-crf", "23", "-r", str(FPS), "-c:a", "aac",
+             "-ar", "44100", "-ac", "2", "-shortest", clip])
+        clips.append(clip)
+    lst = os.path.join(workdir, "list.txt")
+    with open(lst, "w") as f:
+        f.write("".join(f"file '{os.path.abspath(c)}'\n" for c in clips))
+    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy",
+         "-movflags", "+faststart", out_path])
+    return out_path
+
+
+if __name__ == "__main__":
+    data = json.load(open(sys.argv[1], encoding="utf-8"))
+    tid = sys.argv[2]
+    topic = next(t for t in data["topics"] if t["id"] == tid)
+    out = sys.argv[3]
+    build_video(topic, data, out, "build_tmp", silent="--silent" in sys.argv)
+    shutil.rmtree("build_tmp", ignore_errors=True)
+    print("OK", out)
