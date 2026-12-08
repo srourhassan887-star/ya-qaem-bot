@@ -1,9 +1,9 @@
 {
   "channel": "يا قائم آل محمد",
   "series": "سلسلة الشروحات العقائدية",
-  "voice": "ar-SA-HamedNeural",
+  "voice": "ar-KW-FahedNeural",
   "rate": "-10%",
-  "pitch": "-3Hz",
+  "pitch": "-8Hz",
   "polish": true,
   "hashtags": "#أهل_البيت #الشيعة #عقائد #يا_قائم_آل_محمد",
   "topics": [
@@ -23,5 +23,11 @@
       ],
       "note": "مثال تجريبي لاختبار النظام. راجع المصدر والنص قبل الموافقة."
     }
-  ]
+  ],
+  "basmala": true,
+  "audio": {
+    "deepen": 0.94,
+    "bass_db": 5,
+    "echo": 0.1
+  }
 }

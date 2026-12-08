@@ -118,18 +118,25 @@ def draw_slide(bg, text, font_path, channel, series, kind="body", footer=None):
     return img
 
 
-POLISH = (
-    "highpass=f=70,lowpass=f=14000,"
-    "equalizer=f=180:t=q:w=1:g=2,equalizer=f=3500:t=q:w=1.2:g=-1.5,"
-    "aecho=0.8:0.6:70|140:0.22|0.12,"
-    "acompressor=threshold=-18dB:ratio=3,"
-    "loudnorm=I=-16:TP=-1.5:LRA=11"
-)
+def polish_filter(deepen=0.94, bass_db=5, echo=0.10):
+    """Deeper, warmer voice with a light echo. deepen<1 lowers pitch (speed is restored)."""
+    parts = []
+    if deepen and deepen != 1:
+        parts.append(f"asetrate=44100*{deepen},aresample=44100,atempo={1/deepen:.4f}")
+    parts += [
+        "highpass=f=60", "lowpass=f=13000",
+        f"bass=g={bass_db}:f=120",
+        "equalizer=f=3500:t=q:w=1.2:g=-1.5",
+    ]
+    if echo and echo > 0:
+        parts.append(f"aecho=0.85:0.5:90:{echo}")
+    parts += ["acompressor=threshold=-18dB:ratio=3", "loudnorm=I=-16:TP=-1.5:LRA=11"]
+    return ",".join(parts)
 
 
-def polish(src, dst):
-    """Warm the voice, add a light echo and even out the volume."""
-    run(["ffmpeg", "-y", "-i", src, "-af", POLISH, "-ar", "44100", dst])
+def polish(src, dst, deepen=0.94, bass_db=5, echo=0.10):
+    run(["ffmpeg", "-y", "-i", src, "-af", polish_filter(deepen, bass_db, echo),
+         "-ar", "44100", dst])
 
 
 async def synth(text, voice, out, rate="-8%", pitch="+0Hz"):
@@ -163,11 +170,14 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
     bg = background()
     channel, series, voice = cfg["channel"], cfg["series"], cfg["voice"]
     slides = []
-    for i, seg in enumerate(topic["segments"]):
+    texts = list(topic["segments"])
+    if cfg.get("basmala"):
+        texts.insert(0, "بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ")
+    for i, seg in enumerate(texts):
         slides.append((seg, "title" if i == 0 else "body", None))
     src_text = ["الْمَصْدَرُ: " + s for s in topic["sources"]]
     slides.append(("الْمَصَادِرُ", "title", src_text))
-    spoken = list(topic["segments"]) + ["الْمَصَادِرُ فِي أَسْفَلِ الشَّاشَةِ."]
+    spoken = texts + ["الْمَصَادِرُ فِي أَسْفَلِ الشَّاشَةِ."]
     rate, pitch = cfg.get("rate", "-8%"), cfg.get("pitch", "+0Hz")
 
     clips = []
@@ -181,7 +191,8 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
             raw = mp3 + ".raw.mp3"
             asyncio.run(synth(say, voice, raw, rate, pitch))
             if cfg.get("polish", True):
-                polish(raw, mp3)
+                a = cfg.get("audio", {})
+                polish(raw, mp3, a.get("deepen", 0.94), a.get("bass_db", 5), a.get("echo", 0.10))
             else:
                 shutil.copy(raw, mp3)
             dur = duration(mp3) + 0.7
