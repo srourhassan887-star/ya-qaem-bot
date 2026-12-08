@@ -122,7 +122,7 @@ def polish_filter(deepen=0.94, bass_db=5, echo=0.10):
     """Deeper, warmer voice with a light echo. deepen<1 lowers pitch (speed is restored)."""
     parts = []
     if deepen and deepen != 1:
-        parts.append(f"asetrate=44100*{deepen},aresample=44100,atempo={1/deepen:.4f}")
+        parts.append(f"aresample=44100,asetrate=44100*{deepen},aresample=44100,atempo={1/deepen:.4f}")
     parts += [
         "highpass=f=60", "lowpass=f=13000",
         f"bass=g={bass_db}:f=120",

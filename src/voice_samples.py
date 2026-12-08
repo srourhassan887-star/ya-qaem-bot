@@ -9,24 +9,28 @@ sys.path.insert(0, os.path.dirname(__file__))
 from render import polish  # noqa: E402
 from telegram_api import call  # noqa: E402
 
-VOICE = "ar-KW-FahedNeural"
 TEXT = ("بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ. قَالَ رَسُولُ اللهِ صَلَّى اللهُ عَلَيْهِ وَآلِهِ وَسَلَّمَ: "
         "إِنِّي تَارِكٌ فِيكُمُ الثَّقَلَيْنِ: كِتَابَ اللهِ وَعِتْرَتِي أَهْلَ بَيْتِي.")
-# (label, edge pitch, deepen, bass dB, echo)
+# (label, voice, edge pitch, deepen, bass dB, echo)
 VARIANTS = [
-    ("A خفيف", "-3Hz", 0.97, 3, 0.10),
-    ("B متوسط", "-8Hz", 0.94, 5, 0.10),
-    ("C ثخين", "-14Hz", 0.90, 7, 0.10),
-    ("D ثخين بدون صدى", "-14Hz", 0.90, 7, 0.0),
+    ("A فهد ثخين", "ar-KW-FahedNeural", "-10Hz", 0.86, 7, 0.08),
+    ("B فهد ثخين جداً", "ar-KW-FahedNeural", "-12Hz", 0.80, 9, 0.08),
+    ("C حامد (سعودي) ثخين", "ar-SA-HamedNeural", "-10Hz", 0.86, 7, 0.08),
+    ("D شاكر (مصري) ثخين", "ar-EG-ShakirNeural", "-10Hz", 0.86, 7, 0.08),
+    ("E حمدان (إماراتي) ثخين", "ar-AE-HamdanNeural", "-10Hz", 0.86, 7, 0.08),
+    ("F عمر (لبناني) ثخين", "ar-LB-RamiNeural", "-10Hz", 0.86, 7, 0.08),
 ]
 
 
 async def main():
     chat = os.environ["TELEGRAM_CHAT_ID"]
-    call("sendMessage", {"chat_id": chat, "text": f"🎙 صوت {VOICE}: اسمع الدرجات A و B و C و D واخبرني أيها تريد."})
-    for i, (label, pitch, deepen, bass, echo) in enumerate(VARIANTS, 1):
+    call("sendMessage", {"chat_id": chat, "text": "🎙 عينات جديدة (تم إصلاح خلل كان يرفع الصوت ويجعله رفيعاً). اسمع A إلى F وأخبرني أيها تريد."})
+    for i, (label, voice, pitch, deepen, bass, echo) in enumerate(VARIANTS, 1):
         raw, out = f"/tmp/f{i}_raw.mp3", f"/tmp/f{i}.mp3"
-        await edge_tts.Communicate(TEXT, VOICE, rate="-10%", pitch=pitch).save(raw)
+        try:
+            await edge_tts.Communicate(TEXT, voice, rate="-10%", pitch=pitch).save(raw)
+        except Exception as e:
+            print("skip", voice, e); continue
         polish(raw, out, deepen, bass, echo)
         with open(out, "rb") as f:
             call("sendAudio", {"chat_id": chat, "title": label, "caption": label}, files={"audio": f})
