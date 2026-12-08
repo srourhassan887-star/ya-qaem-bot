@@ -13,22 +13,22 @@ TEXT = ("بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ. ق
         "إِنِّي تَارِكٌ فِيكُمُ الثَّقَلَيْنِ: كِتَابَ اللهِ وَعِتْرَتِي أَهْلَ بَيْتِي.")
 # (label, voice, edge pitch, deepen, bass dB, echo)
 VARIANTS = [
-    ("A حامد (سعودي)", "ar-SA-HamedNeural", "-10Hz", 0.80, 8, 0.10),
-    ("B باسل (عراقي)", "ar-IQ-BasselNeural", "-10Hz", 0.80, 8, 0.10),
-    ("C معاذ (قطري)", "ar-QA-MoazNeural", "-10Hz", 0.80, 8, 0.10),
-    ("D عبدالله (عُماني)", "ar-OM-AbdullahNeural", "-10Hz", 0.80, 8, 0.10),
-    ("E تيم (أردني)", "ar-JO-TaimNeural", "-10Hz", 0.80, 8, 0.10),
-    ("F فهد (كويتي)", "ar-KW-FahedNeural", "-10Hz", 0.80, 8, 0.10),
+    ("A حامد - واضح", "ar-SA-HamedNeural", "-6Hz", 0.93, 3, 0.08),
+    ("B حامد - أثخن", "ar-SA-HamedNeural", "-8Hz", 0.89, 4, 0.08),
+    ("C باسل - واضح", "ar-IQ-BasselNeural", "-6Hz", 0.93, 3, 0.08),
+    ("D باسل - أثخن", "ar-IQ-BasselNeural", "-8Hz", 0.89, 4, 0.08),
+    ("E فهد - واضح", "ar-KW-FahedNeural", "-6Hz", 0.93, 3, 0.08),
+    ("F فهد - أثخن", "ar-KW-FahedNeural", "-8Hz", 0.89, 4, 0.08),
 ]
 
 
 async def main():
     chat = os.environ["TELEGRAM_CHAT_ID"]
-    call("sendMessage", {"chat_id": chat, "text": "🎙 عينات جديدة بدون لكنة لبنانية، أبطأ وأثخن وبصدى خفيف. اسمع A إلى F وأخبرني أيها تريد."})
+    call("sendMessage", {"chat_id": chat, "text": "🎙 عينات أوضح (بدون كتمة): كل صوت بنسختين، واضح وأثخن. اسمع A إلى F وأخبرني أيها تريد."})
     for i, (label, voice, pitch, deepen, bass, echo) in enumerate(VARIANTS, 1):
         raw, out = f"/tmp/f{i}_raw.mp3", f"/tmp/f{i}.mp3"
         try:
-            await edge_tts.Communicate(TEXT, voice, rate="-16%", pitch=pitch).save(raw)
+            await edge_tts.Communicate(TEXT, voice, rate="-14%", pitch=pitch).save(raw)
         except Exception as e:
             print("skip", voice, e); continue
         polish(raw, out, deepen, bass, echo)
