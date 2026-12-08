@@ -7,13 +7,13 @@ permissions:
   contents: write
 jobs:
   make:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-amiri libraqm0
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-hosny-amiri fonts-noto-core libraqm0 libfribidi0
       - run: pip install -r requirements.txt
       - run: python src/daily.py
         env:
