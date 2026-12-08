@@ -29,6 +29,13 @@ def main():
             chat = str(u["message"]["chat"]["id"])
             if OWNER and chat != OWNER:
                 continue
+            media = u["message"].get("voice") or u["message"].get("audio")
+            if media:
+                # only the Telegram file_id is stored (useless without the bot token); the audio itself never enters the public repo
+                with open(os.path.join(os.path.dirname(__file__), "..", "content", "voice_ref.json"), "w") as f:
+                    json.dump({"file_id": media["file_id"]}, f)
+                call("sendMessage", {"chat_id": chat, "text": "🎙 تم استلام عينة صوتك للتجربة."})
+                continue
             if u["message"].get("text", "").startswith("/start"):
                 call("sendMessage", {"chat_id": chat, "text": "أهلًا بك. سأرسل لك فيديو كل يوم للمراجعة."})
             continue
