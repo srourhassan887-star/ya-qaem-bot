@@ -118,12 +118,26 @@ def draw_slide(bg, text, font_path, channel, series, kind="body", footer=None):
     return img
 
 
-async def synth(text, voice, out):
+POLISH = (
+    "highpass=f=70,lowpass=f=14000,"
+    "equalizer=f=180:t=q:w=1:g=2,equalizer=f=3500:t=q:w=1.2:g=-1.5,"
+    "aecho=0.8:0.6:70|140:0.22|0.12,"
+    "acompressor=threshold=-18dB:ratio=3,"
+    "loudnorm=I=-16:TP=-1.5:LRA=11"
+)
+
+
+def polish(src, dst):
+    """Warm the voice, add a light echo and even out the volume."""
+    run(["ffmpeg", "-y", "-i", src, "-af", POLISH, "-ar", "44100", dst])
+
+
+async def synth(text, voice, out, rate="-8%", pitch="+0Hz"):
     import edge_tts
     last = None
     for _ in range(4):
         try:
-            await edge_tts.Communicate(text, voice, rate="-8%").save(out)
+            await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save(out)
             if os.path.getsize(out) > 0:
                 return
         except Exception as e:  # network hiccup: retry
@@ -151,9 +165,10 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
     slides = []
     for i, seg in enumerate(topic["segments"]):
         slides.append((seg, "title" if i == 0 else "body", None))
-    src_text = ["المصدر: " + s for s in topic["sources"]]
-    slides.append(("المصادر", "title", src_text))
-    spoken = list(topic["segments"]) + ["المصادر في أسفل الشاشة."]
+    src_text = ["الْمَصْدَرُ: " + s for s in topic["sources"]]
+    slides.append(("الْمَصَادِرُ", "title", src_text))
+    spoken = list(topic["segments"]) + ["الْمَصَادِرُ فِي أَسْفَلِ الشَّاشَةِ."]
+    rate, pitch = cfg.get("rate", "-8%"), cfg.get("pitch", "+0Hz")
 
     clips = []
     for i, ((text, kind, footer), say) in enumerate(zip(slides, spoken)):
@@ -163,7 +178,12 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
         if silent:
             dur = max(2.5, len(say) / 13)
         else:
-            asyncio.run(synth(say, voice, mp3))
+            raw = mp3 + ".raw.mp3"
+            asyncio.run(synth(say, voice, raw, rate, pitch))
+            if cfg.get("polish", True):
+                polish(raw, mp3)
+            else:
+                shutil.copy(raw, mp3)
             dur = duration(mp3) + 0.7
         clip = os.path.join(workdir, f"c{i}.mp4")
         vf = f"fade=t=in:st=0:d=0.4,fade=t=out:st={dur-0.4:.2f}:d=0.4,format=yuv420p"
