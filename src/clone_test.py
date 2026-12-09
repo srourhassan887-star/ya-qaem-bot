@@ -10,7 +10,7 @@ from telegram_api import call, download  # noqa: E402
 
 TEXT = ("بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ. قَالَ رَسُولُ اللهِ صَلَّى اللهُ عَلَيْهِ وَآلِهِ وَسَلَّمَ: "
         "إِنِّي تَارِكٌ فِيكُمُ الثَّقَلَيْنِ: كِتَابَ اللهِ وَعِتْرَتِي أَهْلَ بَيْتِي.")
-SKIP = {1}  # tones the owner rejected
+SKIP = set()  # no tones skipped
 chat = os.environ["TELEGRAM_CHAT_ID"]
 ref_json = os.path.join(os.path.dirname(__file__), "..", "content", "voice_ref.json")
 voices = [(i, v) for i, v in enumerate(json.load(open(ref_json))["voices"], 1) if i not in SKIP]
