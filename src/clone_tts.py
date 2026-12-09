@@ -111,6 +111,25 @@ def _chunks(text, max_words=9):
     return out
 
 
+def _trim(w, sr):
+    """Cut leading/trailing low-level noise (the little 'whoosh' at chunk edges) and fade the edges."""
+    import torch
+    x = w.squeeze(0)
+    env = x.abs()
+    peak = float(env.max()) or 1.0
+    idx = (env > 0.03 * peak).nonzero()
+    if len(idx) == 0:
+        return w
+    a = max(int(idx[0]) - int(0.02 * sr), 0)
+    b = min(int(idx[-1]) + int(0.05 * sr), len(x))
+    y = x[a:b].clone()
+    fi, fo = int(0.01 * sr), int(0.05 * sr)
+    if len(y) > fi + fo:
+        y[:fi] *= torch.linspace(0, 1, fi)
+        y[-fo:] *= torch.linspace(1, 0, fo)
+    return y.unsqueeze(0)
+
+
 def synth_omni(text, out_wav, tone=2, takes=2, good=0.9):
     import torch
     import torchaudio as ta
@@ -123,9 +142,11 @@ def synth_omni(text, out_wav, tone=2, takes=2, good=0.9):
         best, best_s = None, -1.0
         for _ in range(takes):
             a = model.generate(text=c, ref_audio=ref)
-            w = (a[0] if isinstance(a, (list, tuple)) else a).cpu()
+            w = a[0] if isinstance(a, (list, tuple)) else a
+            w = torch.as_tensor(w).float().cpu()
             if w.dim() == 1:
                 w = w.unsqueeze(0)
+            w = _trim(w, sr)
             ta.save(f"/tmp/take_o.wav", w, sr)
             try:
                 sc = _score("/tmp/take_o.wav", c)
