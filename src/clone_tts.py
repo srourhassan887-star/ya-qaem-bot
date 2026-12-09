@@ -38,7 +38,31 @@ def _ref(tone):
     return _refs[tone]
 
 
-def synth_clone(text, out_wav, tone=2, tashkeel=True):
+_asr = None
+
+
+def _norm(t):
+    t = strip_tashkeel(t)
+    t = re.sub(r"[^\u0621-\u064A\s]", " ", t)
+    t = t.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").replace("ى", "ي").replace("ة", "ه")
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def _score(wav_path, text):
+    """Similarity (0-1) between what the model said (Whisper) and the intended text."""
+    global _asr
+    import difflib
+    from faster_whisper import WhisperModel
+    if _asr is None:
+        _asr = WhisperModel("small", device="cpu", compute_type="int8")
+    segs, _ = _asr.transcribe(wav_path, language="ar", beam_size=1, vad_filter=False)
+    heard = _norm(" ".join(x.text for x in segs))
+    return difflib.SequenceMatcher(None, heard, _norm(text)).ratio()
+
+
+def synth_clone(text, out_wav, tone=2, tashkeel=True, takes=4, good=0.9):
+    """Generate each clause up to `takes` times and keep the one Whisper hears most like the text
+    (this filters out glitchy/garbled takes)."""
     import torch
     import torchaudio as ta
     model = _load()
@@ -48,8 +72,18 @@ def synth_clone(text, out_wav, tone=2, tashkeel=True):
     gap = torch.zeros(1, int(model.sr * 0.3))
     parts = []
     for c in clauses(text):
-        torch.manual_seed(7)
-        w = model.generate(c, language_id="ar", audio_prompt_path=ref,
-                           exaggeration=0.4, cfg_weight=0.5, temperature=0.7)
-        parts += [w.cpu(), gap]
+        best, best_s = None, -1.0
+        for k, seed in enumerate((7, 11, 13, 17, 19, 23)[:takes]):
+            torch.manual_seed(seed)
+            w = model.generate(c, language_id="ar", audio_prompt_path=ref,
+                               exaggeration=0.4, cfg_weight=0.5, temperature=0.6).cpu()
+            tmp = f"/tmp/take_{tone}.wav"
+            ta.save(tmp, w, model.sr)
+            sc = _score(tmp, c)
+            if sc > best_s:
+                best, best_s = w, sc
+            if sc >= good:
+                break
+        print(f"clause score {best_s:.2f}: {c[:30]}", flush=True)
+        parts += [best, gap]
     ta.save(out_wav, torch.cat(parts, dim=1), model.sr)
