@@ -156,9 +156,9 @@ def draw_slide(bg, text, font_path, channel, series, kind="body", footer=None):
     return img.convert("RGB")
 
 
-def polish_filter(deepen=0.94, bass_db=5, echo=0.10):
+def polish_filter(deepen=0.94, bass_db=5, echo=0.10, clean=False):
     """Deeper, warmer voice with a light echo. deepen<1 lowers pitch (speed is restored)."""
-    parts = []
+    parts = ["adeclick", "afftdn=nr=14:nf=-28"] if clean else []
     if deepen and deepen != 1:
         parts.append(f"aresample=44100,asetrate=44100*{deepen},aresample=44100,atempo={1/deepen:.4f}")
     parts += [
@@ -172,8 +172,8 @@ def polish_filter(deepen=0.94, bass_db=5, echo=0.10):
     return ",".join(parts)
 
 
-def polish(src, dst, deepen=0.94, bass_db=5, echo=0.10):
-    run(["ffmpeg", "-y", "-i", src, "-af", polish_filter(deepen, bass_db, echo),
+def polish(src, dst, deepen=0.94, bass_db=5, echo=0.10, clean=False):
+    run(["ffmpeg", "-y", "-i", src, "-af", polish_filter(deepen, bass_db, echo, clean),
          "-ar", "44100", dst])
 
 
@@ -294,7 +294,7 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
                 c = cfg.get("clone", {})
                 raw = mp3 + ".raw.wav"
                 synth_clone(say, raw, c.get("tone", 2), c.get("tashkeel", True))
-                polish(raw, mp3, 1.0, c.get("bass_db", 2), echo)
+                polish(raw, mp3, 1.0, c.get("bass_db", 2), echo, clean=True)
             elif cfg.get("polish", True):
                 asyncio.run(synth(say, voice, raw, rate, pitch))
                 polish(raw, mp3, a.get("deepen", 0.94), a.get("bass_db", 5), echo)

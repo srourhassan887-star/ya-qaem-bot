@@ -1,0 +1,22 @@
+name: convert-test
+on:
+  workflow_dispatch:
+jobs:
+  convert:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libsndfile1
+      - run: |
+          pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install "numpy<2" librosa==0.9.1 soundfile scipy pydub wavmark huggingface_hub edge-tts requests \
+            pypinyin cn2an jieba eng_to_ipa inflect unidecode langid num2words anyascii jamo
+          pip install --no-deps git+https://github.com/myshell-ai/OpenVoice.git
+      - run: python src/convert_test.py
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
