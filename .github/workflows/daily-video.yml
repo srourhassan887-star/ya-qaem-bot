@@ -13,12 +13,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.11"
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-hosny-amiri fonts-noto-core libraqm0 libfribidi0
       - run: pip install -r requirements.txt
       - name: Install voice-clone engine (only if enabled)
         run: |
-          if grep -q '"engine": "clone"' content/topics.json; then
+          if grep -q '"engine": "omnivoice"' content/topics.json; then
+            pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+            pip install omnivoice faster-whisper
+          elif grep -q '"engine": "clone"' content/topics.json; then
             pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
             pip install chatterbox-tts faster-whisper
           fi

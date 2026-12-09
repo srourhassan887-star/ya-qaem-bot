@@ -9,7 +9,7 @@
   "topics": [
     {
       "id": "makida-005",
-      "status": "sent",
+      "status": "pending",
       "title": "سلسلة المكيدة الكبرى (5): إقصاء النص وتأسيس الشورى",
       "segments": [
         "سِلْسِلَةُ الْمَكِيدَةِ الْكُبْرَى. الْحَلْقَةُ الْخَامِسَةُ: إِقْصَاءُ النَّصِّ وَتَأْسِيسُ الشُّورَى.",
@@ -45,17 +45,18 @@
   ],
   "basmala": true,
   "audio": {
-    "deepen": 0.86,
-    "bass_db": 7,
+    "deepen": 1.0,
+    "bass_db": 2,
     "echo": 0.08
   },
   "salawat": true,
-  "salawat_echo": 0.25,
+  "salawat_echo": 0.4,
   "clone": {
     "tone": 2,
     "tashkeel": true,
-    "bass_db": 2
+    "bass_db": 2,
+    "honorific": "tashkeel"
   },
-  "engine": "clone",
+  "engine": "omnivoice",
   "isnad_plain": true
 }

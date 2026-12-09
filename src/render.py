@@ -158,7 +158,7 @@ def draw_slide(bg, text, font_path, channel, series, kind="body", footer=None):
 
 def polish_filter(deepen=0.94, bass_db=5, echo=0.10, clean=False):
     """Deeper, warmer voice with a light echo. deepen<1 lowers pitch (speed is restored)."""
-    parts = ["adeclick", "afftdn=nr=14:nf=-28"] if clean else []
+    parts = ["highpass=f=80", "adeclick", "afftdn=nr=18:nf=-30", "agate=threshold=0.012:range=0.15:attack=3:release=150"] if clean else []
     if deepen and deepen != 1:
         parts.append(f"aresample=44100,asetrate=44100*{deepen},aresample=44100,atempo={1/deepen:.4f}")
     parts += [
@@ -166,7 +166,9 @@ def polish_filter(deepen=0.94, bass_db=5, echo=0.10, clean=False):
         f"bass=g={bass_db}:f=120",
         "equalizer=f=3500:t=q:w=1.2:g=-1.5",
     ]
-    if echo and echo > 0:
+    if echo and echo >= 0.2:      # strong, spacious echo (salawat)
+        parts.append("aecho=0.8:0.85:170|320:0.5|0.35")
+    elif echo and echo > 0:       # very light echo
         parts.append(f"aecho=0.85:0.5:90:{echo}")
     parts += ["acompressor=threshold=-18dB:ratio=3", "loudnorm=I=-16:TP=-1.5:LRA=11"]
     return ",".join(parts)
@@ -287,8 +289,8 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
         sal = "اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَآلِ مُحَمَّدٍ"
         texts.append(sal)
         slides.insert(len(slides) - 1, (sal, "title", None))
-        echos.append(cfg.get("salawat_echo", 0.25))
-    spoken = [to_spoken(x, cfg.get('isnad_plain', False), cfg.get('clone', {}).get('honorific', 'tashkeel') if cfg.get('engine') == 'clone' else 'plain') for x in texts] + ["الْمَصَادِرُ فِي أَسْفَلِ الشَّاشَةِ."]
+        echos.append(cfg.get("salawat_echo", 0.4))
+    spoken = [to_spoken(x, cfg.get('isnad_plain', False), cfg.get('clone', {}).get('honorific', 'tashkeel') if cfg.get('engine') in ('clone', 'omnivoice') else 'plain') for x in texts] + ["الْمَصَادِرُ فِي أَسْفَلِ الشَّاشَةِ."]
     echos.append(None)
     rate, pitch = cfg.get("rate", "-8%"), cfg.get("pitch", "+0Hz")
 
@@ -303,11 +305,15 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
             raw = mp3 + ".raw.mp3"
             a = cfg.get("audio", {})
             echo = echos[i] if echos[i] is not None else a.get("echo", 0.10)
-            if cfg.get("engine") == "clone":
-                from clone_tts import synth_clone
+            if cfg.get("engine") in ("clone", "omnivoice"):
                 c = cfg.get("clone", {})
                 raw = mp3 + ".raw.wav"
-                synth_clone(say, raw, c.get("tone", 2), c.get("tashkeel", True))
+                if cfg.get("engine") == "omnivoice":
+                    from clone_tts import synth_omni
+                    synth_omni(say, raw, c.get("tone", 2))
+                else:
+                    from clone_tts import synth_clone
+                    synth_clone(say, raw, c.get("tone", 2), c.get("tashkeel", True))
                 polish(raw, mp3, 1.0, c.get("bass_db", 2), echo, clean=True)
             elif cfg.get("polish", True):
                 asyncio.run(synth(say, voice, raw, rate, pitch))

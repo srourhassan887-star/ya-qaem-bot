@@ -87,3 +87,54 @@ def synth_clone(text, out_wav, tone=2, tashkeel=True, takes=4, good=0.9):
         print(f"clause score {best_s:.2f}: {c[:30]}", flush=True)
         parts += [best, gap]
     ta.save(out_wav, torch.cat(parts, dim=1), model.sr)
+
+
+_omni = None
+
+
+def _omni_model():
+    global _omni
+    if _omni is None:
+        import torch
+        from omnivoice import OmniVoice
+        _omni = OmniVoice.from_pretrained("k2-fsa/OmniVoice", device_map="cpu", dtype=torch.float32)
+    return _omni
+
+
+def _chunks(text, max_words=9):
+    """Short chunks (sentence/clause, then <= max_words) keep the model steady and avoid stray noises."""
+    out = []
+    for c in clauses(text):
+        words = c.split()
+        for k in range(0, len(words), max_words):
+            out.append(" ".join(words[k:k + max_words]))
+    return out
+
+
+def synth_omni(text, out_wav, tone=2, takes=2, good=0.9):
+    import torch
+    import torchaudio as ta
+    model = _omni_model()
+    ref = _ref(tone)
+    sr = 24000
+    gap = torch.zeros(1, int(sr * 0.22))
+    parts = []
+    for c in _chunks(text):
+        best, best_s = None, -1.0
+        for _ in range(takes):
+            a = model.generate(text=c, ref_audio=ref)
+            w = (a[0] if isinstance(a, (list, tuple)) else a).cpu()
+            if w.dim() == 1:
+                w = w.unsqueeze(0)
+            ta.save(f"/tmp/take_o.wav", w, sr)
+            try:
+                sc = _score("/tmp/take_o.wav", c)
+            except Exception:
+                sc = 1.0
+            if sc > best_s:
+                best, best_s = w, sc
+            if sc >= good:
+                break
+        print(f"omni chunk score {best_s:.2f}: {c[:30]}", flush=True)
+        parts += [best, gap]
+    ta.save(out_wav, torch.cat(parts, dim=1), sr)
