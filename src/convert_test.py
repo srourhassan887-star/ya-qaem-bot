@@ -33,7 +33,7 @@ for n, (label, v) in enumerate(SRC, 1):
                         "-af", "highpass=f=70,loudnorm=I=-18", ref + ".wav"], check=True)
         tgt_se = tcc.extract_se([ref + ".wav"])
         out = f"/tmp/o{n}_{i}.wav"
-        tcc.convert(audio_src_path=f"/tmp/e{n}.wav", src_se=src_se, tgt_se=tgt_se, output_path=out, message="")
+        tcc.convert(audio_src_path=f"/tmp/e{n}.wav", src_se=src_se, tgt_se=tgt_se, output_path=out, message="@MyShell")
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", out, f"/tmp/o{n}_{i}.mp3"], check=True)
         title = f"نطق {label} بنبرة {vo['name']}"
         with open(f"/tmp/o{n}_{i}.mp3", "rb") as f:
