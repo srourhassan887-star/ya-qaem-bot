@@ -16,7 +16,7 @@ SR = 24000
 dev = "cuda" if torch.cuda.is_available() else "cpu"
 model = OmniVoice.from_pretrained("k2-fsa/OmniVoice", device_map=dev, dtype=torch.float16 if dev == "cuda" else torch.float32)
 from faster_whisper import WhisperModel
-asr = WhisperModel("small", device=dev, compute_type="float16" if dev == "cuda" else "int8")
+asr = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=4)  # GPU build needs libcublas12, missing on Kaggle
 
 
 def strip(t): return re.sub(r"[ً-ٰٟـ]", "", t)
