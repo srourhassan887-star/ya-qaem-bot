@@ -17,10 +17,6 @@ def generate(items, tone, workdir):
     """items: list of (index, spoken_text). Returns {index: wav_path}."""
     user = os.environ["KAGGLE_USERNAME"]
     slug = "ya-qaem-tts"
-    kdir = os.path.join(workdir, "kernel")
-    out = os.path.join(workdir, "kout")
-    shutil.rmtree(kdir, ignore_errors=True)
-    os.makedirs(kdir)
     voices = json.load(open(os.path.join(HERE, "..", "content", "voice_ref.json")))["voices"]
     ref = os.path.join(workdir, "ref.oga")
     download(voices[tone - 1]["file_id"], ref)
@@ -32,9 +28,20 @@ def generate(items, tone, workdir):
     tpl = open(os.path.join(HERE, "kaggle_kernel_template.py"), encoding="utf-8").read()
     tpl = tpl.replace("__JOB_B64__", base64.b64encode(json.dumps(job, ensure_ascii=False).encode()).decode())
     tpl = tpl.replace("__REF_B64__", base64.b64encode(open(ref, "rb").read()).decode())
-    open(os.path.join(kdir, "script.py"), "w", encoding="utf-8").write(tpl)
+    out = run_kernel(slug, tpl, workdir)
+    return {i: os.path.join(out, f"slide_{i}.wav") for i, _ in items}
+
+
+def run_kernel(slug, script_text, workdir, gpu=True):
+    """Push a private GPU script kernel, wait for it, download output; returns output dir."""
+    user = os.environ["KAGGLE_USERNAME"]
+    kdir = os.path.join(workdir, "kernel_" + slug)
+    out = os.path.join(workdir, "kout_" + slug)
+    shutil.rmtree(kdir, ignore_errors=True)
+    os.makedirs(kdir)
+    open(os.path.join(kdir, "script.py"), "w", encoding="utf-8").write(script_text)
     json.dump({"id": f"{user}/{slug}", "title": slug, "code_file": "script.py", "language": "python",
-               "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": True,
+               "kernel_type": "script", "is_private": True, "enable_gpu": gpu, "enable_internet": True,
                "dataset_sources": [], "competition_sources": [], "kernel_sources": []},
               open(os.path.join(kdir, "kernel-metadata.json"), "w"))
     env = dict(os.environ)
@@ -71,4 +78,4 @@ def generate(items, tone, workdir):
         raise RuntimeError("Kaggle kernel timed out")
     shutil.rmtree(out, ignore_errors=True)
     subprocess.run(["kaggle", "kernels", "output", f"{user}/{slug}", "-p", out], check=True, env=env)
-    return {i: os.path.join(out, f"slide_{i}.wav") for i, _ in items}
+    return out
