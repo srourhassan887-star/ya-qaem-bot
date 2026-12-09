@@ -78,4 +78,8 @@ def run_kernel(slug, script_text, workdir, gpu=True):
         raise RuntimeError("Kaggle kernel timed out")
     shutil.rmtree(out, ignore_errors=True)
     subprocess.run(["kaggle", "kernels", "output", f"{user}/{slug}", "-p", out], check=True, env=env)
+    try:
+        print("KAGGLE CHUNKS:", open(os.path.join(out, "chunks.json"), encoding="utf-8").read()[:6000])
+    except Exception:
+        pass
     return out

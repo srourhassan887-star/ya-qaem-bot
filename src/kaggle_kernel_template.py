@@ -33,7 +33,10 @@ def chunks(t, n=9):
     return out
 def score(path, text):
     segs, _ = asr.transcribe(path, language="ar", beam_size=1)
-    return difflib.SequenceMatcher(None, norm(" ".join(s.text for s in segs)), norm(text)).ratio()
+    heard = norm(" ".join(s.text for s in segs))
+    r = difflib.SequenceMatcher(None, heard, norm(text)).ratio()
+    if len(heard.split()) > 1.3 * max(len(norm(text).split()), 1): r -= 0.3  # extra filler words
+    return r
 def trim(w):
     x = w.squeeze(0); env = x.abs(); peak = float(env.max()) or 1.0
     idx = (env > 0.03 * peak).nonzero()
@@ -44,22 +47,39 @@ def trim(w):
         y[:fi] *= torch.linspace(0, 1, fi); y[-fo:] *= torch.linspace(1, 0, fo)
     return y.unsqueeze(0)
 
+# Measure how fast the reference voice speaks (seconds per letter, diacritics ignored) so we can
+# give OmniVoice an explicit duration: its own estimate counts harakat as letters and stretches
+# the clip, which makes it pad each word with extra syllables ("la la").
+_rw, _ = ta.load("/tmp/ref.wav")
+REF_DUR = _rw.shape[1] / SR
+_segs, _ = asr.transcribe("/tmp/ref.wav", language="ar", beam_size=1)
+REF_TEXT = " ".join(x.text for x in _segs).strip()
+REF_LEN = max(len(re.sub(r"\s", "", strip(REF_TEXT))), 8)
+RATE = REF_DUR / REF_LEN
+print("ref:", REF_TEXT[:60], "| sec/letter", round(RATE, 3), flush=True)
+LOG = []
+
 os.makedirs("/kaggle/working", exist_ok=True)
 gap = torch.zeros(1, int(SR * 0.22))
 for item in JOB["items"]:
     parts = []
     for c in chunks(item["text"]):
         best, bs = None, -1
-        for _ in range(3):
-            a = model.generate(text=c, ref_audio="/tmp/ref.wav")
+        letters = max(len(re.sub(r"\s", "", strip(c))), 3)
+        for k, f in enumerate((1.0, 1.12, 0.9, 1.05)):
+            dur = RATE * letters * f + 0.25
+            a = model.generate(text=c, ref_audio="/tmp/ref.wav", ref_text=REF_TEXT, language="ar", duration=dur)
             w = torch.as_tensor(a[0] if isinstance(a, (list, tuple)) else a).float().cpu()
             if w.dim() == 1: w = w.unsqueeze(0)
             w = trim(w); ta.save("/tmp/t.wav", w, SR)
             try: sc = score("/tmp/t.wav", c)
             except Exception: sc = 1.0
+            if w.shape[1] / SR > dur * 1.5: sc -= 0.3
             if sc > bs: best, bs = w, sc
-            if sc >= 0.9: break
-        print(f"chunk {bs:.2f}: {c[:30]}", flush=True)
+            if sc >= 0.92: break
+        print(f"chunk {bs:.2f} dur~{dur:.1f}s: {c[:30]}", flush=True)
+        LOG.append({"text": c, "score": round(bs, 3), "target_sec": round(dur, 2), "got_sec": round(best.shape[1] / SR, 2)})
         parts += [best, gap]
     ta.save(f"/kaggle/working/slide_{item['i']}.wav", torch.cat(parts, dim=1), SR)
+json.dump(LOG, open("/kaggle/working/chunks.json", "w"), ensure_ascii=False)
 print("DONE")
