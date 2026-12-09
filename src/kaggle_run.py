@@ -34,7 +34,15 @@ def generate(items, tone, workdir):
                "dataset_sources": [], "competition_sources": [], "kernel_sources": []},
               open(os.path.join(kdir, "kernel-metadata.json"), "w"))
     env = dict(os.environ)
-    env.setdefault("KAGGLE_KEY", os.environ.get("KAGGLE_API_TOKEN", ""))
+    tok = (os.environ.get("KAGGLE_API_TOKEN") or "").strip()
+    if not (env.get("KAGGLE_KEY") or "").strip():
+        env.pop("KAGGLE_KEY", None)
+        if tok:
+            env["KAGGLE_KEY"] = tok  # legacy-style key with username
+    if tok.startswith("KGAT_"):
+        env["KAGGLE_API_TOKEN"] = tok
+    else:
+        env.pop("KAGGLE_API_TOKEN", None)
     subprocess.run(["kaggle", "kernels", "push", "-p", kdir], check=True, env=env)
     deadline = time.time() + 60 * 90
     while time.time() < deadline:
