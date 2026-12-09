@@ -43,7 +43,16 @@ def generate(items, tone, workdir):
         env["KAGGLE_API_TOKEN"] = tok
     else:
         env.pop("KAGGLE_API_TOKEN", None)
-    subprocess.run(["kaggle", "kernels", "push", "-p", kdir], check=True, env=env)
+    r = subprocess.run(["python", "-c", (
+        "import sys,traceback\n"
+        "from kaggle.api.kaggle_api_extended import KaggleApi\n"
+        "a=KaggleApi(); a.authenticate()\n"
+        "try:\n"
+        "    r=a.kernels_push(sys.argv[1]); print('PUSHED', r)\n"
+        "except Exception as e:\n"
+        "    print('PUSHERR', type(e).__name__, getattr(e,'body',None) or getattr(getattr(e,'response',None),'text',None) or e); sys.exit(1)\n"), kdir], env=env)
+    if r.returncode:
+        raise SystemExit("kaggle push failed")
     deadline = time.time() + 60 * 90
     while time.time() < deadline:
         time.sleep(45)
