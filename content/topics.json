@@ -57,6 +57,6 @@
     "bass_db": 2,
     "honorific": "tashkeel"
   },
-  "engine": "omnivoice",
+  "engine": "kaggle",
   "isnad_plain": true
 }
