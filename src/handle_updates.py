@@ -32,9 +32,16 @@ def main():
             media = u["message"].get("voice") or u["message"].get("audio")
             if media:
                 # only the Telegram file_id is stored (useless without the bot token); the audio itself never enters the public repo
-                with open(os.path.join(os.path.dirname(__file__), "..", "content", "voice_ref.json"), "w") as f:
-                    json.dump({"file_id": media["file_id"]}, f)
-                call("sendMessage", {"chat_id": chat, "text": "🎙 تم استلام عينة صوتك للتجربة."})
+                path = os.path.join(os.path.dirname(__file__), "..", "content", "voice_ref.json")
+                try:
+                    with open(path, encoding="utf-8") as f:
+                        data = json.load(f)
+                except FileNotFoundError:
+                    data = {"voices": []}
+                data["voices"].append({"name": f"نبرة {len(data['voices']) + 1}", "file_id": media["file_id"]})
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(data, f, ensure_ascii=False, indent=2)
+                call("sendMessage", {"chat_id": chat, "text": f"🎙 تم حفظ عينتك باسم: {data['voices'][-1]['name']}"})
                 continue
             if u["message"].get("text", "").startswith("/start"):
                 call("sendMessage", {"chat_id": chat, "text": "أهلًا بك. سأرسل لك فيديو كل يوم للمراجعة."})

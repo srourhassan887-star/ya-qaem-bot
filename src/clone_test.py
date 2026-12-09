@@ -11,19 +11,19 @@ TEXT = ("بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ. ق
         "إِنِّي تَارِكٌ فِيكُمُ الثَّقَلَيْنِ: كِتَابَ اللهِ وَعِتْرَتِي أَهْلَ بَيْتِي.")
 chat = os.environ["TELEGRAM_CHAT_ID"]
 ref_json = os.path.join(os.path.dirname(__file__), "..", "content", "voice_ref.json")
-fid = json.load(open(ref_json))["file_id"]
-download(fid, "/tmp/ref.oga")
-subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", "/tmp/ref.oga", "-ar", "24000", "-ac", "1", "/tmp/ref.wav"], check=True)
-call("sendMessage", {"chat_id": chat, "text": "⏳ بدأ استنساخ صوتك (Chatterbox). قد يستغرق عدة دقائق."})
+voices = json.load(open(ref_json))["voices"]
+call("sendMessage", {"chat_id": chat, "text": f"⏳ بدأ الاستنساخ لـ {len(voices)} نبرة (Chatterbox). قد يستغرق عدة دقائق."})
 
 import torch  # noqa: E402
 import torchaudio as ta  # noqa: E402
 from chatterbox.mtl_tts import ChatterboxMultilingualTTS  # noqa: E402
 
 model = ChatterboxMultilingualTTS.from_pretrained(device="cpu")
-for i, (label, exag, cfg) in enumerate([("صوتك - هادئ", 0.4, 0.5), ("صوتك - أكثر خشوعاً", 0.7, 0.3)], 1):
-    wav = model.generate(TEXT, language_id="ar", audio_prompt_path="/tmp/ref.wav", exaggeration=exag, cfg_weight=cfg)
+for i, v in enumerate(voices, 1):
+    download(v["file_id"], f"/tmp/ref{i}.oga")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f"/tmp/ref{i}.oga", "-ar", "24000", "-ac", "1", f"/tmp/ref{i}.wav"], check=True)
+    wav = model.generate(TEXT, language_id="ar", audio_prompt_path=f"/tmp/ref{i}.wav", exaggeration=0.5, cfg_weight=0.4)
     ta.save(f"/tmp/c{i}.wav", wav, model.sr)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f"/tmp/c{i}.wav", f"/tmp/c{i}.mp3"], check=True)
     with open(f"/tmp/c{i}.mp3", "rb") as f:
-        call("sendAudio", {"chat_id": chat, "title": label, "caption": label}, files={"audio": f})
+        call("sendAudio", {"chat_id": chat, "title": v["name"], "caption": v["name"]}, files={"audio": f})
