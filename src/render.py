@@ -290,10 +290,14 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
         texts.append(sal)
         slides.insert(len(slides) - 1, (sal, "title", None))
         echos.append(cfg.get("salawat_echo", 0.4))
-    spoken = [to_spoken(x, cfg.get('isnad_plain', False), cfg.get('clone', {}).get('honorific', 'tashkeel') if cfg.get('engine') in ('clone', 'omnivoice') else 'plain') for x in texts] + ["الْمَصَادِرُ فِي أَسْفَلِ الشَّاشَةِ."]
+    spoken = [to_spoken(x, cfg.get('isnad_plain', False), cfg.get('clone', {}).get('honorific', 'tashkeel') if cfg.get('engine') in ('clone', 'omnivoice', 'kaggle') else 'plain') for x in texts] + ["الْمَصَادِرُ فِي أَسْفَلِ الشَّاشَةِ."]
     echos.append(None)
     rate, pitch = cfg.get("rate", "-8%"), cfg.get("pitch", "+0Hz")
 
+    prefetched = {}
+    if cfg.get("engine") == "kaggle" and not silent:
+        from kaggle_run import generate as kaggle_generate
+        prefetched = kaggle_generate(list(enumerate(spoken)), cfg.get("clone", {}).get("tone", 2), workdir)
     clips = []
     for i, ((text, kind, footer), say) in enumerate(zip(slides, spoken)):
         png = os.path.join(workdir, f"s{i}.png")
@@ -305,7 +309,11 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
             raw = mp3 + ".raw.mp3"
             a = cfg.get("audio", {})
             echo = echos[i] if echos[i] is not None else a.get("echo", 0.10)
-            if cfg.get("engine") in ("clone", "omnivoice"):
+            if cfg.get("engine") == "kaggle":
+                c = cfg.get("clone", {})
+                raw = prefetched[i]
+                polish(raw, mp3, 1.0, c.get("bass_db", 2), echo, clean=True)
+            elif cfg.get("engine") in ("clone", "omnivoice"):
                 c = cfg.get("clone", {})
                 raw = mp3 + ".raw.wav"
                 if cfg.get("engine") == "omnivoice":

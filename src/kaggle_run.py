@@ -1,0 +1,53 @@
+"""Run voice-over generation on a free Kaggle GPU (private kernel) and fetch the wav files back."""
+import base64
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(__file__))
+from telegram_api import download  # noqa: E402
+
+HERE = os.path.dirname(__file__)
+
+
+def generate(items, tone, workdir):
+    """items: list of (index, spoken_text). Returns {index: wav_path}."""
+    user = os.environ["KAGGLE_USERNAME"]
+    slug = "ya-qaem-tts"
+    kdir = os.path.join(workdir, "kernel")
+    out = os.path.join(workdir, "kout")
+    shutil.rmtree(kdir, ignore_errors=True)
+    os.makedirs(kdir)
+    voices = json.load(open(os.path.join(HERE, "..", "content", "voice_ref.json")))["voices"]
+    ref = os.path.join(workdir, "ref.oga")
+    download(voices[tone - 1]["file_id"], ref)
+    job = {"items": [{"i": i, "text": t} for i, t in items]}
+    tpl = open(os.path.join(HERE, "kaggle_kernel_template.py"), encoding="utf-8").read()
+    tpl = tpl.replace("__JOB_B64__", base64.b64encode(json.dumps(job, ensure_ascii=False).encode()).decode())
+    tpl = tpl.replace("__REF_B64__", base64.b64encode(open(ref, "rb").read()).decode())
+    open(os.path.join(kdir, "script.py"), "w", encoding="utf-8").write(tpl)
+    json.dump({"id": f"{user}/{slug}", "title": slug, "code_file": "script.py", "language": "python",
+               "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": True,
+               "dataset_sources": [], "competition_sources": [], "kernel_sources": []},
+              open(os.path.join(kdir, "kernel-metadata.json"), "w"))
+    env = dict(os.environ)
+    env.setdefault("KAGGLE_KEY", os.environ.get("KAGGLE_API_TOKEN", ""))
+    subprocess.run(["kaggle", "kernels", "push", "-p", kdir], check=True, env=env)
+    deadline = time.time() + 60 * 90
+    while time.time() < deadline:
+        time.sleep(45)
+        st = subprocess.run(["kaggle", "kernels", "status", f"{user}/{slug}"], capture_output=True, text=True, env=env).stdout
+        print(st.strip(), flush=True)
+        if "complete" in st.lower():
+            break
+        if "error" in st.lower() or "cancel" in st.lower():
+            subprocess.run(["kaggle", "kernels", "output", f"{user}/{slug}", "-p", out], env=env)
+            raise RuntimeError("Kaggle kernel failed: " + st)
+    else:
+        raise RuntimeError("Kaggle kernel timed out")
+    shutil.rmtree(out, ignore_errors=True)
+    subprocess.run(["kaggle", "kernels", "output", f"{user}/{slug}", "-p", out], check=True, env=env)
+    return {i: os.path.join(out, f"slide_{i}.wav") for i, _ in items}
