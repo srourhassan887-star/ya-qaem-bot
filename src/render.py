@@ -206,8 +206,11 @@ def to_spoken(text, isnad_plain=False):
     text = re.sub(r"[\u0600-\u0605\u06DD\u0000-\u0008]", "", text)
     text = re.sub(r"[^\u0600-\u06FF\u0750-\u077F0-9\s.,:؛،؟!\"«»()-]", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
-    for short in ("صلى الله عليه وسلم", "صلى الله عليه وآله"):
-        text = _phrase_regex(short).sub("صلى الله عليه وآله وسلم", text)
+    text = _phrase_regex("صلى الله عليه وسلم").sub("صلى الله عليه وآله وسلم", text)
+    def _add_wasallam(m):
+        rest = re.sub(_TASH, "", text[m.end():m.end() + 14]).lstrip()
+        return m.group(0) if rest.startswith("وسلم") else "صلى الله عليه وآله وسلم"
+    text = _phrase_regex("صلى الله عليه وآله").sub(_add_wasallam, text)
     for rx, plain in _PLAIN_RX:
         text = rx.sub(plain, text)
     return plain_isnad(text) if isnad_plain else text
