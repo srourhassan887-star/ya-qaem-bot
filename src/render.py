@@ -23,6 +23,7 @@ FONT_CANDIDATES = [
 ]
 GOLD = (212, 175, 90)
 CREAM = (245, 238, 220)
+GOLD_LIGHT = (240, 208, 130)
 
 
 def find_font():
@@ -66,37 +67,63 @@ def wrap(text, font, max_w):
     return lines
 
 
+def _star(d, cx, cy, r, color, width=2):
+    for rot in (0, math.pi / 4):
+        pts = [(cx + r * math.cos(rot + k * math.pi / 2 + math.pi / 4),
+                cy + r * math.sin(rot + k * math.pi / 2 + math.pi / 4)) for k in range(4)]
+        d.polygon(pts, outline=color, width=width)
+
+
 def background():
+    from PIL import ImageChops, ImageFilter
+    # deep midnight-green gradient
     img = Image.new("RGB", (W, H))
     px = img.load()
     for y in range(H):
         t = y / H
-        r, g, b = int(6 + 10 * t), int(24 + 18 * (1 - abs(2 * t - 1))), int(22 + 14 * t)
+        c = (int(5 + 6 * t), int(14 + 14 * (1 - abs(2 * t - 1))), int(24 + 10 * (1 - t)))
         for x in range(W):
-            px[x, y] = (r, g, b)
+            px[x, y] = c
+    # soft golden "light" glow behind the text
+    glow = Image.radial_gradient("L").resize((W * 2, H))
+    glow = glow.crop((W // 2, 0, W // 2 + W, H)).point(lambda v: 255 - v)
+    warm = Image.new("RGB", (W, H), (120, 92, 40))
+    img = Image.composite(warm, img, glow.point(lambda v: int(v * 0.30)))
     d = ImageDraw.Draw(img, "RGBA")
-    # eight-point star ornament (two rotated squares) in the corners and centre glow
-    def star(cx, cy, r, a):
-        for rot in (0, math.pi / 4):
-            pts = [(cx + r * math.cos(rot + k * math.pi / 2 + math.pi / 4),
-                    cy + r * math.sin(rot + k * math.pi / 2 + math.pi / 4)) for k in range(4)]
-            d.polygon(pts, outline=GOLD + (a,), width=3)
-    for r in (110, 160, 210):
-        star(W / 2, 330, r, 70)
-    for (cx, cy) in ((0, 0), (W, 0), (0, H), (W, H)):
-        for r in (140, 220, 300):
-            star(cx, cy, r, 45)
-    d.rectangle([60, 60, W - 60, H - 60], outline=GOLD + (90,), width=3)
+    # faint star lattice
+    for gy in range(0, H + 200, 240):
+        for gx in range(0, W + 200, 240):
+            off = 120 if (gy // 240) % 2 else 0
+            _star(d, gx + off, gy, 46, GOLD + (22,), 2)
+    # top medallion
+    for r, a in ((70, 140), (105, 100), (140, 70), (178, 45)):
+        _star(d, W / 2, 330, r, GOLD + (a,), 3)
+    d.ellipse([W / 2 - 12, 318, W / 2 + 12, 342], fill=GOLD + (200,))
+    # double frame with corner ornaments
+    d.rectangle([54, 54, W - 54, H - 54], outline=GOLD + (120,), width=3)
+    d.rectangle([78, 78, W - 78, H - 78], outline=GOLD + (55,), width=2)
+    for (cx, cy) in ((54, 54), (W - 54, 54), (54, H - 54), (W - 54, H - 54)):
+        _star(d, cx, cy, 34, GOLD + (190,), 3)
+    # vignette
+    vg = Image.radial_gradient("L").resize((W * 2, H)).crop((W // 2, 0, W // 2 + W, H))
+    img = Image.composite(Image.new("RGB", (W, H), (0, 0, 0)), img, vg.point(lambda v: int(max(0, v - 120) * 1.1)))
     return img
 
 
+def _divider(d, y):
+    d.line([(W / 2 - 260, y), (W / 2 - 30, y)], fill=GOLD + (160,), width=2)
+    d.line([(W / 2 + 30, y), (W / 2 + 260, y)], fill=GOLD + (160,), width=2)
+    _star(d, W / 2, y, 16, GOLD + (230,), 2)
+
+
 def draw_slide(bg, text, font_path, channel, series, kind="body", footer=None):
-    img = bg.copy()
+    from PIL import ImageFilter
+    img = bg.copy().convert("RGBA")
     d = ImageDraw.Draw(img)
-    f_small = ImageFont.truetype(font_path, 44)
+    f_small = ImageFont.truetype(font_path, 46)
     d.text((W / 2, 150), shape(series), font=f_small, fill=GOLD, anchor="mm")
-    size = 96 if kind == "title" else 66
-    max_w = W - 220
+    size = 100 if kind == "title" else 68
+    max_w = W - 240
     while True:
         font = ImageFont.truetype(font_path, size)
         lines = wrap(text, font, max_w)
@@ -104,18 +131,29 @@ def draw_slide(bg, text, font_path, channel, series, kind="body", footer=None):
         if len(lines) * lh <= 1000 or size <= 44:
             break
         size -= 4
-    y0 = H / 2 - (len(lines) * lh) / 2 + lh / 2
+    y0 = H / 2 + 60 - (len(lines) * lh) / 2 + lh / 2
+    top, bottom = y0 - lh / 2 - 50, y0 + (len(lines) - 0.5) * lh + 50
+    # text shadow layer
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(sh)
     for i, line in enumerate(lines):
-        d.text((W / 2, y0 + i * lh), shape(line), font=font, fill=CREAM, anchor="mm")
+        sd.text((W / 2 + 3, y0 + i * lh + 5), shape(line), font=font, fill=(0, 0, 0, 200), anchor="mm")
+    img = Image.alpha_composite(img, sh.filter(ImageFilter.GaussianBlur(6)))
+    d = ImageDraw.Draw(img)
+    _divider(d, top)
+    _divider(d, bottom)
+    color = GOLD_LIGHT if kind == "title" else CREAM
+    for i, line in enumerate(lines):
+        d.text((W / 2, y0 + i * lh), shape(line), font=font, fill=color, anchor="mm")
     if footer:
         f_src = ImageFont.truetype(font_path, 38)
-        y = H - 330
+        y = H - 350
         for line in footer:
-            for sub in wrap(line, f_src, W - 200):
+            for sub in wrap(line, f_src, W - 220):
                 d.text((W / 2, y), shape(sub), font=f_src, fill=GOLD, anchor="mm")
                 y += 62
     d.text((W / 2, H - 140), shape(channel), font=f_small, fill=GOLD, anchor="mm")
-    return img
+    return img.convert("RGB")
 
 
 def polish_filter(deepen=0.94, bass_db=5, echo=0.10):
@@ -220,7 +258,8 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
     os.makedirs(workdir, exist_ok=True)
     font_path = find_font()
     bg = background()
-    channel, series, voice = cfg["channel"], cfg["series"], cfg["voice"]
+    channel, voice = cfg["channel"], cfg["voice"]
+    series = topic.get("series", cfg["series"])
     slides = []
     texts = list(topic["segments"])
     if cfg.get("basmala"):
@@ -264,7 +303,8 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
                 shutil.copy(raw, mp3)
             dur = duration(mp3) + 0.7
         clip = os.path.join(workdir, f"c{i}.mp4")
-        vf = f"fade=t=in:st=0:d=0.4,fade=t=out:st={dur-0.4:.2f}:d=0.4,format=yuv420p"
+        vf = (f"scale=2160:-1,zoompan=z='min(1+0.0003*on,1.05)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={W}x{H}:fps={FPS},"
+              f"fade=t=in:st=0:d=0.5,fade=t=out:st={dur-0.5:.2f}:d=0.5,format=yuv420p")
         if silent:
             audio = ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
         else:
