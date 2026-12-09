@@ -41,7 +41,7 @@ def run_kernel(slug, script_text, workdir, gpu=True):
     os.makedirs(kdir)
     open(os.path.join(kdir, "script.py"), "w", encoding="utf-8").write(script_text)
     json.dump({"id": f"{user}/{slug}", "title": slug, "code_file": "script.py", "language": "python",
-               "kernel_type": "script", "is_private": True, "enable_gpu": gpu, "machine_shape": "NvidiaTeslaP100", "enable_internet": True,
+               "kernel_type": "script", "is_private": True, "enable_gpu": gpu, "machine_shape": "NvidiaTeslaT4", "enable_internet": True,
                "dataset_sources": [], "competition_sources": [], "kernel_sources": []},
               open(os.path.join(kdir, "kernel-metadata.json"), "w"))
     env = dict(os.environ)

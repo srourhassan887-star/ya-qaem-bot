@@ -10,7 +10,7 @@ HERE = os.path.dirname(__file__)
 work = "/tmp/imgtest"
 os.makedirs(work, exist_ok=True)
 script = open(os.path.join(HERE, "kaggle_image_template.py")).read()
-out = run_kernel("ya-qaem-img", script, work)
+out = run_kernel("ya-qaem-img2", script, work)
 font = render.find_font()
 chat = os.environ["TELEGRAM_CHAT_ID"]
 for k in range(3):
