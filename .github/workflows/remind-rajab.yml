@@ -1,0 +1,18 @@
+name: remind-rajab
+on:
+  schedule:
+    - cron: "0 7 10 12 *"   # 10 Dec, 09:00 Beirut (guarded to run once, in 2026)
+  workflow_dispatch:
+jobs:
+  remind:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Send Telegram reminder
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%Y)" != "2026" ]; then exit 0; fi
+          curl -sS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=تذكير: اليوم منحكي عن مناسبتي أول رجب وثاني رجب لنجهز فيديوهات يا قائم آل محمد. قلّي شو بدك فيهم."
