@@ -220,6 +220,20 @@ _PLAIN_PHRASES = [
 ]
 
 
+_CANON = {
+    "صلى الله عليه وآله وسلم": "صَلَّى اللَّهُ عَلَيْهِ وَآلِهِ وَسَلَّمَ",
+    "صلى الله عليه وسلم": "صَلَّى اللَّهُ عَلَيْهِ وَآلِهِ وَسَلَّمَ",
+    "صلى الله عليه وآله": "صَلَّى اللَّهُ عَلَيْهِ وَآلِهِ",
+    "اللهم صل على محمد وآل محمد": "اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَآلِ مُحَمَّدٍ",
+    "اللهم صل على محمد وعلى آل محمد": "اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ",
+    "عجل الله فرجه الشريف": "عَجَّلَ اللَّهُ فَرَجَهُ الشَّرِيفَ",
+    "عليه السلام": "عَلَيْهِ السَّلَامُ", "عليها السلام": "عَلَيْهَا السَّلَامُ",
+    "عليهم السلام": "عَلَيْهِمُ السَّلَامُ", "عليهما السلام": "عَلَيْهِمَا السَّلَامُ",
+    "رضي الله عنه": "رَضِيَ اللَّهُ عَنْهُ", "رضي الله عنها": "رَضِيَ اللَّهُ عَنْهَا",
+    "رضي الله عنهم": "رَضِيَ اللَّهُ عَنْهُمْ",
+}
+
+
 def _phrase_regex(phrase):
     import re
     letters = [re.escape(ch) if ch != " " else r"\s+" for ch in phrase]
@@ -236,7 +250,7 @@ def plain_isnad(text):
                   lambda m: m.group(1) + " " + re.sub(_TASH, "", m.group(2)), text)
 
 
-def to_spoken(text, isnad_plain=False):
+def to_spoken(text, isnad_plain=False, honorific="plain"):
     """What the voice reads: symbols expanded, honorific phrases without diacritics, emoji removed."""
     import re
     for a, b in _EXPAND:
@@ -250,7 +264,7 @@ def to_spoken(text, isnad_plain=False):
         return m.group(0) if rest.startswith("وسلم") else "صلى الله عليه وآله وسلم"
     text = _phrase_regex("صلى الله عليه وآله").sub(_add_wasallam, text)
     for rx, plain in _PLAIN_RX:
-        text = rx.sub(plain, text)
+        text = rx.sub(plain if honorific == "plain" else _CANON.get(plain, plain), text)
     return plain_isnad(text) if isnad_plain else text
 
 
@@ -274,7 +288,7 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
         texts.append(sal)
         slides.insert(len(slides) - 1, (sal, "title", None))
         echos.append(cfg.get("salawat_echo", 0.25))
-    spoken = [to_spoken(x, cfg.get('isnad_plain', False)) for x in texts] + ["الْمَصَادِرُ فِي أَسْفَلِ الشَّاشَةِ."]
+    spoken = [to_spoken(x, cfg.get('isnad_plain', False), cfg.get('clone', {}).get('honorific', 'tashkeel') if cfg.get('engine') == 'clone' else 'plain') for x in texts] + ["الْمَصَادِرُ فِي أَسْفَلِ الشَّاشَةِ."]
     echos.append(None)
     rate, pitch = cfg.get("rate", "-8%"), cfg.get("pitch", "+0Hz")
 
