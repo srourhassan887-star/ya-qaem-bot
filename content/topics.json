@@ -55,5 +55,6 @@
     "tashkeel": true,
     "bass_db": 2
   },
-  "engine": "clone"
+  "engine": "clone",
+  "isnad_plain": true
 }
