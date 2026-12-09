@@ -73,6 +73,9 @@ def run_kernel(slug, script_text, workdir, gpu=True):
             break
         if "error" in st.lower() or "cancel" in st.lower():
             subprocess.run(["kaggle", "kernels", "output", f"{user}/{slug}", "-p", out], env=env)
+            import glob
+            for lf in glob.glob(os.path.join(out, "*.log")):
+                print("KAGGLE LOG TAIL:", open(lf, encoding="utf-8", errors="ignore").read()[-5000:])
             raise RuntimeError("Kaggle kernel failed: " + st)
     else:
         raise RuntimeError("Kaggle kernel timed out")
