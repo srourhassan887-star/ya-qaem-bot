@@ -173,14 +173,26 @@ _EXPAND = [
 ]
 
 
-def to_spoken(text):
+_TASH = "[\u064B-\u0652\u0670]"
+
+
+def plain_isnad(text):
+    """Names right after 'عن' (chain of narrators / who is quoted) are spoken without diacritics."""
+    import re
+    def fix(m):
+        return m.group(1) + " " + re.sub(_TASH, "", m.group(2))
+    return re.sub(r"(عَنْ|عَنِ|عَنْهُ)\s+((?:\S+\s+){0,2}\S+)", fix, text)
+
+
+def to_spoken(text, isnad_plain=True):
     """What the voice reads: symbols/abbreviations expanded to full words, emoji and decoration removed."""
     import re
     for a, b in _EXPAND:
         text = text.replace(a, b)
     text = re.sub(r"[\u0600-\u0605\u06DD\u0000-\u0008]", "", text)
     text = re.sub(r"[^\u0600-\u06FF\u0750-\u077F0-9\s.,:؛،؟!\"«»()-]", " ", text)
-    return re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"\s+", " ", text).strip()
+    return plain_isnad(text) if isnad_plain else text
 
 
 def build_video(topic, cfg, out_path, workdir, silent=False):
@@ -202,7 +214,7 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
         texts.append(sal)
         slides.insert(len(slides) - 1, (sal, "title", None))
         echos.append(cfg.get("salawat_echo", 0.25))
-    spoken = [to_spoken(x) for x in texts] + ["الْمَصَادِرُ فِي أَسْفَلِ الشَّاشَةِ."]
+    spoken = [to_spoken(x, cfg.get('isnad_plain', True)) for x in texts] + ["الْمَصَادِرُ فِي أَسْفَلِ الشَّاشَةِ."]
     echos.append(None)
     rate, pitch = cfg.get("rate", "-8%"), cfg.get("pitch", "+0Hz")
 
