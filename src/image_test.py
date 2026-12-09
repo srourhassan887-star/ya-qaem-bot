@@ -9,7 +9,7 @@ import render
 HERE = os.path.dirname(__file__)
 work = "/tmp/imgtest"
 os.makedirs(work, exist_ok=True)
-script = open(os.path.join(HERE, "kaggle_image_template.py")).read()
+script = open(os.path.join(HERE, "kaggle_image_template.py")).read().replace("__SEEDS__", "[11, 23, 37]")
 out = run_kernel("ya-qaem-img2", script, work)
 font = render.find_font()
 chat = os.environ["TELEGRAM_CHAT_ID"]

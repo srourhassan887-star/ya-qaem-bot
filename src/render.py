@@ -270,10 +270,33 @@ def to_spoken(text, isnad_plain=False, honorific="plain"):
     return plain_isnad(text) if isnad_plain else text
 
 
+def ai_background(path):
+    """Generated photo background: fit to W x H, darken so the Arabic text stays readable."""
+    from PIL import ImageFilter
+    im = Image.open(path).convert("RGB")
+    s = max(W / im.width, H / im.height)
+    im = im.resize((int(im.width * s) + 1, int(im.height * s) + 1), Image.LANCZOS)
+    x, y = (im.width - W) // 2, (im.height - H) // 2
+    im = im.crop((x, y, x + W, y + H)).convert("RGBA")
+    shade = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(shade)
+    for yy in range(H):
+        t = abs(yy - H * 0.47) / (H * 0.47)
+        a = int(215 - 105 * min(1.0, t))
+        d.line([(0, yy), (W, yy)], fill=(6, 4, 2, a))
+    return Image.alpha_composite(im, shade).convert("RGB")
+
+
 def build_video(topic, cfg, out_path, workdir, silent=False):
     os.makedirs(workdir, exist_ok=True)
     font_path = find_font()
     bg = background()
+    if cfg.get("bg_ai") and not silent:
+        from kaggle_run import run_kernel
+        tpl = open(os.path.join(os.path.dirname(__file__), "kaggle_image_template.py"), encoding="utf-8").read()
+        tpl = tpl.replace("__SEEDS__", json.dumps([cfg["bg_ai"].get("seed", 23)]))
+        gout = run_kernel("ya-qaem-img2", tpl, workdir)
+        bg = ai_background(os.path.join(gout, "bg_0.png"))
     channel, voice = cfg["channel"], cfg["voice"]
     series = topic.get("series", cfg["series"])
     slides = []

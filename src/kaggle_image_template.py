@@ -11,7 +11,7 @@ prompt = ("cinematic photo of an ancient open leather-bound book lying on a dark
           "golden hour warm light, dust particles, shallow depth of field, rich detail, moody, "
           "large empty dark space at the top of the frame")
 neg = "people, person, human, face, hands, text, letters, writing, watermark, logo, cartoon, blurry, deformed"
-for k, seed in enumerate([11, 23, 37]):
+for k, seed in enumerate(__SEEDS__):
     g = torch.Generator("cuda").manual_seed(seed)
     img = pipe(prompt, negative_prompt=neg, width=768, height=1344, num_inference_steps=32,
                guidance_scale=6.5, generator=g).images[0]
