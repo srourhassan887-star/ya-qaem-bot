@@ -31,8 +31,12 @@ def chunks(t, n=9):
         w = c.split()
         out += [" ".join(w[k:k + n]) for k in range(0, len(w), n)]
     return out
-def score(path, text):
-    segs, _ = asr.transcribe(path, language="ar", beam_size=1)
+def hear(w):
+    # w: (1, N) tensor at SR. Pass a numpy array so faster-whisper never needs PyAV (broken on Kaggle).
+    x = ta.functional.resample(w.float().cpu(), SR, 16000).squeeze(0).numpy()
+    return asr.transcribe(x, language="ar", beam_size=1)
+def score(w, text):
+    segs, _ = hear(w)
     heard = norm(" ".join(s.text for s in segs))
     r = difflib.SequenceMatcher(None, heard, norm(text)).ratio()
     if len(heard.split()) > 1.3 * max(len(norm(text).split()), 1): r -= 0.3  # extra filler words
@@ -52,7 +56,7 @@ def trim(w):
 # the clip, which makes it pad each word with extra syllables ("la la").
 _rw, _ = ta.load("/tmp/ref.wav")
 REF_DUR = _rw.shape[1] / SR
-_segs, _ = asr.transcribe("/tmp/ref.wav", language="ar", beam_size=1)
+_segs, _ = hear(_rw)
 REF_TEXT = " ".join(x.text for x in _segs).strip()
 REF_LEN = max(len(re.sub(r"\s", "", strip(REF_TEXT))), 8)
 RATE = REF_DUR / REF_LEN
@@ -71,9 +75,10 @@ for item in JOB["items"]:
             a = model.generate(text=c, ref_audio="/tmp/ref.wav", ref_text=REF_TEXT, language="ar", duration=dur)
             w = torch.as_tensor(a[0] if isinstance(a, (list, tuple)) else a).float().cpu()
             if w.dim() == 1: w = w.unsqueeze(0)
-            w = trim(w); ta.save("/tmp/t.wav", w, SR)
-            try: sc = score("/tmp/t.wav", c)
-            except Exception: sc = 1.0
+            w = trim(w)
+            try: sc = score(w, c)
+            except Exception as e:
+                print("score failed:", repr(e)[:120], flush=True); sc = 0.5
             if w.shape[1] / SR > dur * 1.5: sc -= 0.3
             if sc > bs: best, bs = w, sc
             if sc >= 0.92: break
