@@ -164,6 +164,25 @@ def run(cmd):
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
 
+_EXPAND = [
+    ("ﷺ", " صَلَّى اللهُ عَلَيْهِ وَآلِهِ وَسَلَّمَ "),
+    ("(ص)", " صَلَّى اللهُ عَلَيْهِ وَآلِهِ وَسَلَّمَ "),
+    ("(ع)", " عَلَيْهِ السَّلَامُ "),
+    ("(عج)", " عَجَّلَ اللهُ فَرَجَهُ "),
+    ("(رض)", " رَضِيَ اللهُ عَنْهُ "),
+]
+
+
+def to_spoken(text):
+    """What the voice reads: symbols/abbreviations expanded to full words, emoji and decoration removed."""
+    import re
+    for a, b in _EXPAND:
+        text = text.replace(a, b)
+    text = re.sub(r"[\u0600-\u0605\u06DD\u0000-\u0008]", "", text)
+    text = re.sub(r"[^\u0600-\u06FF\u0750-\u077F0-9\s.,:؛،؟!\"«»()-]", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def build_video(topic, cfg, out_path, workdir, silent=False):
     os.makedirs(workdir, exist_ok=True)
     font_path = find_font()
@@ -183,7 +202,7 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
         texts.append(sal)
         slides.insert(len(slides) - 1, (sal, "title", None))
         echos.append(cfg.get("salawat_echo", 0.25))
-    spoken = texts + ["الْمَصَادِرُ فِي أَسْفَلِ الشَّاشَةِ."]
+    spoken = [to_spoken(x) for x in texts] + ["الْمَصَادِرُ فِي أَسْفَلِ الشَّاشَةِ."]
     echos.append(None)
     rate, pitch = cfg.get("rate", "-8%"), cfg.get("pitch", "+0Hz")
 
