@@ -29,5 +29,12 @@
     "deepen": 0.86,
     "bass_db": 7,
     "echo": 0.08
+  },
+  "salawat": true,
+  "salawat_echo": 0.25,
+  "clone": {
+    "tone": 2,
+    "tashkeel": true,
+    "bass_db": 2
   }
 }

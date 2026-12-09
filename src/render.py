@@ -177,7 +177,14 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
         slides.append((seg, "title" if i == 0 else "body", None))
     src_text = ["الْمَصْدَرُ: " + s for s in topic["sources"]]
     slides.append(("الْمَصَادِرُ", "title", src_text))
+    echos = [None] * len(texts)
+    if cfg.get("salawat"):
+        sal = "اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَآلِ مُحَمَّدٍ"
+        texts.append(sal)
+        slides.insert(len(slides) - 1, (sal, "title", None))
+        echos.append(cfg.get("salawat_echo", 0.25))
     spoken = texts + ["الْمَصَادِرُ فِي أَسْفَلِ الشَّاشَةِ."]
+    echos.append(None)
     rate, pitch = cfg.get("rate", "-8%"), cfg.get("pitch", "+0Hz")
 
     clips = []
@@ -189,11 +196,19 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
             dur = max(2.5, len(say) / 13)
         else:
             raw = mp3 + ".raw.mp3"
-            asyncio.run(synth(say, voice, raw, rate, pitch))
-            if cfg.get("polish", True):
-                a = cfg.get("audio", {})
-                polish(raw, mp3, a.get("deepen", 0.94), a.get("bass_db", 5), a.get("echo", 0.10))
+            a = cfg.get("audio", {})
+            echo = echos[i] if echos[i] is not None else a.get("echo", 0.10)
+            if cfg.get("engine") == "clone":
+                from clone_tts import synth_clone
+                c = cfg.get("clone", {})
+                raw = mp3 + ".raw.wav"
+                synth_clone(say, raw, c.get("tone", 2), c.get("tashkeel", True))
+                polish(raw, mp3, 1.0, c.get("bass_db", 2), echo)
+            elif cfg.get("polish", True):
+                asyncio.run(synth(say, voice, raw, rate, pitch))
+                polish(raw, mp3, a.get("deepen", 0.94), a.get("bass_db", 5), echo)
             else:
+                asyncio.run(synth(say, voice, raw, rate, pitch))
                 shutil.copy(raw, mp3)
             dur = duration(mp3) + 0.7
         clip = os.path.join(workdir, f"c{i}.mp4")
