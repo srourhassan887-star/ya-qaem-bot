@@ -19,7 +19,7 @@ jobs:
       - name: Install voice-clone engine (only if enabled)
         run: |
           if grep -q '"engine": "kaggle"' content/topics.json; then
-            pip install kaggle
+            pip install kaggle six
           elif grep -q '"engine": "omnivoice"' content/topics.json; then
             pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
             pip install omnivoice faster-whisper
