@@ -165,33 +165,49 @@ def run(cmd):
 
 
 _EXPAND = [
-    ("ﷺ", " صَلَّى اللهُ عَلَيْهِ وَآلِهِ وَسَلَّمَ "),
-    ("(ص)", " صَلَّى اللهُ عَلَيْهِ وَآلِهِ وَسَلَّمَ "),
-    ("(ع)", " عَلَيْهِ السَّلَامُ "),
-    ("(عج)", " عَجَّلَ اللهُ فَرَجَهُ "),
-    ("(رض)", " رَضِيَ اللهُ عَنْهُ "),
+    ("ﷺ", " صلى الله عليه وآله وسلم "),
+    ("(ص)", " صلى الله عليه وآله وسلم "),
+    ("(ع)", " عليه السلام "),
+    ("(عج)", " عجل الله فرجه الشريف "),
+    ("(رض)", " رضي الله عنه "),
+]
+_TASH = "[\u064B-\u0652\u0670]"
+# fixed honorific phrases: spoken WITHOUT diacritics (read fluently), wherever they appear
+_PLAIN_PHRASES = [
+    "صلى الله عليه وآله وسلم", "صلى الله عليه وسلم", "صلى الله عليه وآله",
+    "اللهم صل على محمد وآل محمد", "اللهم صل على محمد وعلى آل محمد",
+    "عجل الله فرجه الشريف", "عجل الله تعالى فرجه الشريف",
+    "عليه السلام", "عليها السلام", "عليهم السلام", "عليهما السلام",
+    "رضي الله عنه", "رضي الله عنها", "رضي الله عنهم",
 ]
 
 
-_TASH = "[\u064B-\u0652\u0670]"
+def _phrase_regex(phrase):
+    import re
+    letters = [re.escape(ch) if ch != " " else r"\s+" for ch in phrase]
+    return re.compile((_TASH + "*").join(letters) + _TASH + "*")
+
+
+_PLAIN_RX = [(_phrase_regex(p), p) for p in sorted(_PLAIN_PHRASES, key=len, reverse=True)]
 
 
 def plain_isnad(text):
-    """Names right after 'عن' (chain of narrators / who is quoted) are spoken without diacritics."""
+    """Optional: names right after 'عن' spoken without diacritics."""
     import re
-    def fix(m):
-        return m.group(1) + " " + re.sub(_TASH, "", m.group(2))
-    return re.sub(r"(عَنْ|عَنِ|عَنْهُ)\s+((?:\S+\s+){0,2}\S+)", fix, text)
+    return re.sub(r"(عَنْ|عَنِ|عَنْهُ)\s+((?:\S+\s+){0,2}\S+)",
+                  lambda m: m.group(1) + " " + re.sub(_TASH, "", m.group(2)), text)
 
 
-def to_spoken(text, isnad_plain=True):
-    """What the voice reads: symbols/abbreviations expanded to full words, emoji and decoration removed."""
+def to_spoken(text, isnad_plain=False):
+    """What the voice reads: symbols expanded, honorific phrases without diacritics, emoji removed."""
     import re
     for a, b in _EXPAND:
         text = text.replace(a, b)
     text = re.sub(r"[\u0600-\u0605\u06DD\u0000-\u0008]", "", text)
     text = re.sub(r"[^\u0600-\u06FF\u0750-\u077F0-9\s.,:؛،؟!\"«»()-]", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
+    for rx, plain in _PLAIN_RX:
+        text = rx.sub(plain, text)
     return plain_isnad(text) if isnad_plain else text
 
 
@@ -214,7 +230,7 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
         texts.append(sal)
         slides.insert(len(slides) - 1, (sal, "title", None))
         echos.append(cfg.get("salawat_echo", 0.25))
-    spoken = [to_spoken(x, cfg.get('isnad_plain', True)) for x in texts] + ["الْمَصَادِرُ فِي أَسْفَلِ الشَّاشَةِ."]
+    spoken = [to_spoken(x, cfg.get('isnad_plain', False)) for x in texts] + ["الْمَصَادِرُ فِي أَسْفَلِ الشَّاشَةِ."]
     echos.append(None)
     rate, pitch = cfg.get("rate", "-8%"), cfg.get("pitch", "+0Hz")
 
