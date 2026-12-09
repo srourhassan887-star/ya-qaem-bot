@@ -24,6 +24,10 @@ def generate(items, tone, workdir):
     voices = json.load(open(os.path.join(HERE, "..", "content", "voice_ref.json")))["voices"]
     ref = os.path.join(workdir, "ref.oga")
     download(voices[tone - 1]["file_id"], ref)
+    small = os.path.join(workdir, "ref_small.ogg")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", ref, "-t", "20", "-ac", "1", "-ar", "24000",
+                    "-c:a", "libopus", "-b:a", "32k", small], check=True)
+    ref = small
     job = {"items": [{"i": i, "text": t} for i, t in items]}
     tpl = open(os.path.join(HERE, "kaggle_kernel_template.py"), encoding="utf-8").read()
     tpl = tpl.replace("__JOB_B64__", base64.b64encode(json.dumps(job, ensure_ascii=False).encode()).decode())
