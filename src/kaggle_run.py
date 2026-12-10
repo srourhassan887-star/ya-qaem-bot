@@ -13,7 +13,7 @@ from telegram_api import download  # noqa: E402
 HERE = os.path.dirname(__file__)
 
 
-def generate(items, tone, workdir):
+def generate(items, tone, workdir, model="omnivoice"):
     """items: list of (index, spoken_text). Returns {index: wav_path}."""
     user = os.environ["KAGGLE_USERNAME"]
     slug = "ya-qaem-tts"
@@ -25,7 +25,7 @@ def generate(items, tone, workdir):
                     "-c:a", "libopus", "-b:a", "32k", small], check=True)
     ref = small
     job = {"items": [{"i": i, "text": t} for i, t in items]}
-    tpl = open(os.path.join(HERE, "kaggle_kernel_template.py"), encoding="utf-8").read()
+    tpl = open(os.path.join(HERE, "kaggle_cb_template.py" if model == "chatterbox" else "kaggle_kernel_template.py"), encoding="utf-8").read()
     tpl = tpl.replace("__JOB_B64__", base64.b64encode(json.dumps(job, ensure_ascii=False).encode()).decode())
     tpl = tpl.replace("__REF_B64__", base64.b64encode(open(ref, "rb").read()).decode())
     out = run_kernel(slug, tpl, workdir)

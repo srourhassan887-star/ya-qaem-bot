@@ -252,7 +252,7 @@ def plain_isnad(text):
                   lambda m: m.group(1) + " " + re.sub(_TASH, "", m.group(2)), text)
 
 
-def to_spoken(text, isnad_plain=False, honorific="plain"):
+def to_spoken(text, isnad_plain=False, honorific="plain", allah_plain=False):
     """What the voice reads: symbols expanded, honorific phrases without diacritics, emoji removed."""
     import re
     for a, b in _EXPAND:
@@ -267,6 +267,8 @@ def to_spoken(text, isnad_plain=False, honorific="plain"):
     text = _phrase_regex("صلى الله عليه وآله").sub(_add_wasallam, text)
     for rx, plain in _PLAIN_RX:
         text = rx.sub(plain if honorific == "plain" else _CANON.get(plain, plain), text)
+    if allah_plain:   # the word "الله" is read without diacritics
+        text = re.sub("ا" + _TASH + "*ل" + _TASH + "*ل" + _TASH + "*ه" + _TASH + "*", "الله", text)
     return plain_isnad(text) if isnad_plain else text
 
 
@@ -313,14 +315,14 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
         texts.append(sal)
         slides.insert(len(slides) - 1, (sal, "title", None))
         echos.append(cfg.get("salawat_echo", 0.4))
-    spoken = [to_spoken(x, cfg.get('isnad_plain', False), cfg.get('clone', {}).get('honorific', 'tashkeel') if cfg.get('engine') in ('clone', 'omnivoice', 'kaggle') else 'plain') for x in texts] + ["الْمَصَادِرُ فِي أَسْفَلِ الشَّاشَةِ."]
+    spoken = [to_spoken(x, cfg.get('isnad_plain', False), cfg.get('clone', {}).get('honorific', 'tashkeel') if cfg.get('engine') in ('clone', 'omnivoice', 'kaggle') else 'plain', cfg.get('allah_plain', False)) for x in texts] + ["الْمَصَادِرُ فِي أَسْفَلِ الشَّاشَةِ."]
     echos.append(None)
     rate, pitch = cfg.get("rate", "-8%"), cfg.get("pitch", "+0Hz")
 
     prefetched = {}
     if cfg.get("engine") == "kaggle" and not silent:
         from kaggle_run import generate as kaggle_generate
-        prefetched = kaggle_generate(list(enumerate(spoken)), cfg.get("clone", {}).get("tone", 2), workdir)
+        prefetched = kaggle_generate(list(enumerate(spoken)), cfg.get("clone", {}).get("tone", 2), workdir, cfg.get("kaggle_model", "omnivoice"))
     clips = []
     for i, ((text, kind, footer), say) in enumerate(zip(slides, spoken)):
         png = os.path.join(workdir, f"s{i}.png")
