@@ -348,7 +348,8 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
             if cfg.get("engine") == "kaggle":
                 c = cfg.get("clone", {})
                 raw = prefetched[i]
-                polish(raw, mp3, 1.0, c.get("bass_db", 2), echo, clean=True)
+                # chatterbox: skip the gate/denoise chain (it makes warbling artifacts); the kernel already trims clips
+                polish(raw, mp3, 1.0, c.get("bass_db", 2), echo, clean=cfg.get("kaggle_model") != "chatterbox")
             elif cfg.get("engine") in ("clone", "omnivoice"):
                 c = cfg.get("clone", {})
                 raw = mp3 + ".raw.wav"

@@ -41,9 +41,9 @@ def score(w, text):
     return r
 def trim(w):
     x = w.squeeze(0); env = x.abs(); peak = float(env.max()) or 1.0
-    idx = (env > 0.03 * peak).nonzero()
+    idx = (env > 0.06 * peak).nonzero()
     if len(idx) == 0: return w
-    a = max(int(idx[0]) - int(0.02 * SR), 0); b = min(int(idx[-1]) + int(0.05 * SR), len(x))
+    a = max(int(idx[0]) - int(0.02 * SR), 0); b = min(int(idx[-1]) + int(0.04 * SR), len(x))
     y = x[a:b].clone(); fi, fo = int(0.01 * SR), int(0.05 * SR)
     if len(y) > fi + fo:
         y[:fi] *= torch.linspace(0, 1, fi); y[-fo:] *= torch.linspace(1, 0, fo)
@@ -56,7 +56,7 @@ for item in JOB["items"]:
     parts = []
     for c in chunks(item["text"]):
         best, bs = None, -1
-        for seed in (7, 11, 23, 41):
+        for seed in (7, 11, 23, 41, 59, 73):
             torch.manual_seed(seed)
             w = cb.generate(c, language_id="ar", audio_prompt_path="/tmp/ref.wav",
                             exaggeration=0.4, cfg_weight=0.5, temperature=0.6)
@@ -67,6 +67,9 @@ for item in JOB["items"]:
             try: sc = score(w, c)
             except Exception as e:
                 print("score failed:", repr(e)[:120], flush=True); sc = 0.5
+            letters = max(len(re.sub(r"\s", "", strip(c))), 3)
+            exp = max(1.2, letters * 0.085 + 0.5)
+            if w.shape[1] / SR > 1.5 * exp: sc -= 0.3     # stretched clip = stray noises/hallucinated tail
             if sc > bs: best, bs = w, sc
             if sc >= 0.92: break
         print(f"chunk {bs:.2f}: {c[:30]}", flush=True)
