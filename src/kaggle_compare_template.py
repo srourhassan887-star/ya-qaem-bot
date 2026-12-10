@@ -1,6 +1,10 @@
 # Runs INSIDE Kaggle GPU: same sentences with OmniVoice (2 settings) and Chatterbox, for A/B listening.
 import base64, json, os, re, subprocess, sys
-subprocess.run([sys.executable, "-m", "pip", "install", "-q", "omnivoice", "chatterbox-tts"], check=True)
+subprocess.run([sys.executable, "-m", "pip", "install", "-q", "omnivoice"], check=True)
+# chatterbox pins old numpy (unbuildable on py3.13): install without deps, then its light runtime deps
+subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "chatterbox-tts"], check=False)
+subprocess.run([sys.executable, "-m", "pip", "install", "-q", "conformer", "diffusers", "resemble-perth", "s3tokenizer",
+                "pykakasi", "omegaconf", "safetensors", "transformers", "librosa"], check=False)
 import torch, torchaudio as ta
 
 open("/tmp/ref.ogg", "wb").write(base64.b64decode("__REF_B64__"))
