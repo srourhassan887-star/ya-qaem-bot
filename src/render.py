@@ -356,6 +356,25 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
                 shutil.copy(raw, mp3)
             dur = duration(mp3) + 0.7
         clip = os.path.join(workdir, f"c{i}.mp4")
+        if cfg.get("anim") and not silent:
+            import anim
+            base = bg.copy().convert("RGB")
+            bd = ImageDraw.Draw(base)
+            f_small = ImageFont.truetype(font_path, 46)
+            bd.text((W / 2, 150), shape(series), font=f_small, fill=GOLD, anchor="mm")
+            bd.text((W / 2, H - 140), shape(channel), font=f_small, fill=GOLD, anchor="mm")
+            size = 84 if kind == "title" else 64
+            while True:
+                font = ImageFont.truetype(font_path, size)
+                lines = wrap(text, font, W - 240 - 130)
+                lh = int(size * 1.7)
+                if len(lines) * lh <= (700 if footer else 900) or size <= 40:
+                    break
+                size -= 4
+            anim.render_clip(base, lines, font, lh, None, footer, ImageFont.truetype(font_path, 36), dur, mp3, clip,
+                             W, H, FPS, shape, wrap)
+            clips.append(clip)
+            continue
         vf = (f"scale=2160:-1,zoompan=z='min(1+0.0003*on,1.05)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={W}x{H}:fps={FPS},"
               f"fade=t=in:st=0:d=0.5,fade=t=out:st={dur-0.5:.2f}:d=0.5,format=yuv420p")
         if silent:

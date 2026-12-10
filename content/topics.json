@@ -96,5 +96,6 @@
   "isnad_plain": true,
   "bg_ai": {
     "seed": 23
-  }
+  },
+  "anim": true
 }
