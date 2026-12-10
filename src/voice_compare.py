@@ -19,7 +19,7 @@ texts = [
 tpl = open(os.path.join(os.path.dirname(__file__), "kaggle_compare_template.py"), encoding="utf-8").read()
 tpl = tpl.replace("__REF_B64__", base64.b64encode(open(small, "rb").read()).decode())
 tpl = tpl.replace("__TEXTS_B64__", base64.b64encode(json.dumps(texts, ensure_ascii=False).encode()).decode())
-out = run_kernel("ya-qaem-cmp", tpl, work)
+out = run_kernel("ya-qaem-tts", tpl, work)
 chat = os.environ["TELEGRAM_CHAT_ID"]
 call("sendMessage", {"chat_id": chat, "text": "مقارنة أصوات (نفس الجملتين): A = OmniVoice عادي، B = OmniVoice بدون تشكيل، C = Chatterbox على كرت Kaggle. قلّي أي حرف أحسن."})
 for p in sorted(glob.glob(os.path.join(out, "*.wav"))):
