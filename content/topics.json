@@ -22,7 +22,13 @@
         "شهر رجب — ويكي شيعة"
       ],
       "note": "راجع قبل الموافقة: تاريخ الولادة فيه خلاف (1 رجب أو 3 صفر)، وعمره في الطف 'نحو أربع سنين' مأخوذ من نفس المصدر. أضف مصدرك المعتمد إن أردت.",
-      "series": "مناسبات"
+      "series": "مناسبات",
+      "bg_title": "الأول من رجب",
+      "bg_subtitle": "ولادة الإمام الباقر عليه السلام",
+      "bg_ai": {
+        "seed": 5,
+        "prompt": "cinematic night scene, a glowing golden crescent moon above a majestic Medina-style mosque with green dome and tall minarets, silhouette of palm trees, soft warm golden light rays from the sky, floating golden lanterns, stars, subtle mist, rich deep blue and gold colors, ornate islamic geometric light patterns in the sky, ultra detailed, magical, beautiful, large dark empty space in the center of the frame"
+      }
     },
     {
       "id": "baqir-hadith-001",

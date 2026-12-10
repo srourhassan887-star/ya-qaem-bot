@@ -296,9 +296,20 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
     if cfg.get("bg_ai") and not silent:
         from kaggle_run import run_kernel
         tpl = open(os.path.join(os.path.dirname(__file__), "kaggle_image_template.py"), encoding="utf-8").read()
-        tpl = tpl.replace("__SEEDS__", json.dumps([cfg["bg_ai"].get("seed", 23)]))
+        bgc = dict(cfg["bg_ai"]); bgc.update(topic.get("bg_ai", {}))
+        tpl = tpl.replace("__SEEDS__", json.dumps([bgc.get("seed", 23)]))
+        tpl = tpl.replace("__PROMPT__", repr(bgc.get("prompt")))
         gout = run_kernel("ya-qaem-img2", tpl, workdir)
         bg = ai_background(os.path.join(gout, "bg_0.png"))
+        if topic.get("bg_title"):   # big title written over the generated picture
+            from PIL import ImageDraw as _ID
+            bt = _ID.Draw(bg)
+            ft = ImageFont.truetype(font_path, 120)
+            bt.text((W / 2 + 3, 330 + 4), shape(topic["bg_title"]), font=ft, fill=(0, 0, 0), anchor="mm")
+            bt.text((W / 2, 330), shape(topic["bg_title"]), font=ft, fill=GOLD_LIGHT, anchor="mm")
+            if topic.get("bg_subtitle"):
+                fs = ImageFont.truetype(font_path, 54)
+                bt.text((W / 2, 450), shape(topic["bg_subtitle"]), font=fs, fill=CREAM, anchor="mm")
     channel, voice = cfg["channel"], cfg["voice"]
     series = topic.get("series", cfg["series"])
     slides = []

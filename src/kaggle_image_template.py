@@ -5,7 +5,8 @@ from diffusers import StableDiffusionXLPipeline
 
 pipe = StableDiffusionXLPipeline.from_pretrained(
     "stabilityai/stable-diffusion-xl-base-1.0", torch_dtype=torch.float16, variant="fp16", use_safetensors=True).to("cuda")
-prompt = ("cinematic photo of an ancient open leather-bound book lying on a dark wooden table, "
+PROMPT_OVERRIDE = __PROMPT__
+prompt = PROMPT_OVERRIDE or ("cinematic photo of an ancient open leather-bound book lying on a dark wooden table, "
           "warm glow of an old oil lamp, old parchment pages with small hand-drawn miniature illustrations "
           "of desert dunes, palm trees, mosque domes and crossed swords, scattered old scrolls and leather, "
           "golden hour warm light, dust particles, shallow depth of field, rich detail, moody, "
