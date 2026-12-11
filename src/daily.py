@@ -21,6 +21,25 @@ def caption(topic, cfg):
     return text[:1000]
 
 
+def full_text(topic, cfg):
+    """Complete text, sources and review note: sent as separate messages (Telegram caps captions at 1024)."""
+    lines = [f"📌 {topic['title']}", ""] + list(topic["segments"])
+    lines += ["", "📚 المصادر:"] + [f"• {s}" for s in topic["sources"]]
+    if topic.get("note"):
+        lines += ["", f"⚠️ {topic['note']}"]
+    lines += ["", cfg["hashtags"]]
+    return "\n".join(lines)
+
+
+def send_long(chat_id, text):
+    while text:
+        cut = text[:4000]
+        if len(text) > 4000 and "\n" in cut:
+            cut = cut[:cut.rindex("\n")]
+        call("sendMessage", {"chat_id": chat_id, "text": cut})
+        text = text[len(cut):].lstrip("\n")
+
+
 def main():
     chat_id = os.environ["TELEGRAM_CHAT_ID"]
     with open(TOPICS, encoding="utf-8") as f:
@@ -42,6 +61,7 @@ def main():
               "reply_markup": json.dumps(keyboard), "supports_streaming": "true",
               "width": 1080, "height": 1920},
              files={"video": v}, timeout=300)
+    send_long(chat_id, "📝 النص الكامل (للنسخ كمنشور):\n\n" + full_text(topic, cfg))
     topic["status"] = "sent"
     with open(TOPICS, "w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False, indent=2)
