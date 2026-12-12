@@ -4,7 +4,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-from telegram_api import call  # noqa: E402
+from telegram_api import call, download  # noqa: E402
+import tiktok_api  # noqa: E402
 
 TOPICS = os.path.join(os.path.dirname(__file__), "..", "content", "topics.json")
 OWNER = os.environ.get("TELEGRAM_CHAT_ID", "")
@@ -18,6 +19,23 @@ def set_status(topic_id, status):
             t["status"] = status
     with open(TOPICS, "w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False, indent=2)
+
+
+def send_to_tiktok(chat, file_id):
+    """Best effort: put the approved video in the TikTok inbox as a draft. Never posts; the owner publishes manually."""
+    if not tiktok_api.configured():
+        return
+    try:
+        tmp = "/tmp/approved.mp4"
+        download(file_id, tmp)
+        tok = tiktok_api.refresh(os.environ["TIKTOK_REFRESH_TOKEN"])
+        tiktok_api.upload_draft(tmp, tok["access_token"])
+        msg = "📥 وصل الفيديو لمسودات تيك توك. افتح التطبيق وانشره بنفسك."
+        if tok.get("refresh_token") and tok["refresh_token"] != os.environ["TIKTOK_REFRESH_TOKEN"]:
+            msg += "\n⚠️ تغيّر رمز الربط، شغّل tiktok-auth من جديد."
+    except Exception as e:  # noqa: BLE001
+        msg = f"⚠️ تعذّر رفع المسودة لتيك توك: {str(e)[:300]}"
+    call("sendMessage", {"chat_id": chat, "text": msg})
 
 
 def main():
@@ -62,6 +80,7 @@ def main():
             call("answerCallbackQuery", {"callback_query_id": cq["id"], "text": "تمت الموافقة"})
             call("sendVideo", {"chat_id": chat, "video": msg["video"]["file_id"],
                                "caption": "✅ معتمد وجاهز للنشر:\n\n" + msg.get("caption", "")[:900]})
+            send_to_tiktok(chat, msg["video"]["file_id"])
         elif action == "no":
             set_status(topic_id, "rejected")
             call("answerCallbackQuery", {"callback_query_id": cq["id"], "text": "تم الرفض"})

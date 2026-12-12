@@ -1,0 +1,21 @@
+name: tiktok-auth
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: "TikTok authorization code (leave empty to get the login link)"
+        required: false
+        default: ""
+jobs:
+  auth:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests
+      - run: python src/tiktok_auth.py
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TT_CODE: ${{ inputs.code }}
