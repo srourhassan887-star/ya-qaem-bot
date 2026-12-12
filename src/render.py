@@ -299,7 +299,7 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
         bgc = dict(cfg["bg_ai"]); bgc.update(topic.get("bg_ai", {}))
         tpl = tpl.replace("__SEEDS__", json.dumps([bgc.get("seed", 23)]))
         tpl = tpl.replace("__PROMPT__", repr(bgc.get("prompt")))
-        gout = run_kernel("ya-qaem-img2", tpl, workdir)
+        gout = run_kernel("ya-qaem-img3", tpl, workdir)
         bg = ai_background(os.path.join(gout, "bg_0.png"))
         if topic.get("bg_title"):   # big title written over the generated picture
             from PIL import ImageDraw as _ID
