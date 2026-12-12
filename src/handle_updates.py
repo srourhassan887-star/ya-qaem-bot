@@ -28,10 +28,10 @@ def send_to_tiktok(chat, file_id):
     try:
         tmp = "/tmp/approved.mp4"
         download(file_id, tmp)
-        tok = tiktok_api.refresh(os.environ["TIKTOK_REFRESH_TOKEN"])
+        tok = tiktok_api.refresh(os.environ["TIKTOK_REFRESH_TOKEN"].strip())
         tiktok_api.upload_draft(tmp, tok["access_token"])
         msg = "📥 وصل الفيديو لمسودات تيك توك. افتح التطبيق وانشره بنفسك."
-        if tok.get("refresh_token") and tok["refresh_token"] != os.environ["TIKTOK_REFRESH_TOKEN"]:
+        if tok.get("refresh_token") and tok["refresh_token"] != os.environ["TIKTOK_REFRESH_TOKEN"].strip():
             msg += "\n⚠️ تغيّر رمز الربط، شغّل tiktok-auth من جديد."
     except Exception as e:  # noqa: BLE001
         msg = f"⚠️ تعذّر رفع المسودة لتيك توك: {str(e)[:300]}"

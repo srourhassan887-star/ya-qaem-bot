@@ -5,22 +5,27 @@ import urllib.parse
 import requests
 
 API = "https://open.tiktokapis.com"
+def _env(name):
+    """Secrets pasted into GitHub often carry stray newlines/spaces; strip them."""
+    return os.environ.get(name, "").strip()
+
+
 REDIRECT = os.environ.get("TIKTOK_REDIRECT_URI", "https://fantastic-selkie-499ec0.netlify.app/")
 SCOPES = "user.info.basic,video.upload"
 
 
 def configured():
-    return all(os.environ.get(k) for k in ("TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET", "TIKTOK_REFRESH_TOKEN"))
+    return all(_env(k) for k in ("TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET", "TIKTOK_REFRESH_TOKEN"))
 
 
 def authorize_url(state="yaqaem"):
-    q = {"client_key": os.environ["TIKTOK_CLIENT_KEY"], "scope": SCOPES, "response_type": "code",
+    q = {"client_key": _env("TIKTOK_CLIENT_KEY"), "scope": SCOPES, "response_type": "code",
          "redirect_uri": REDIRECT, "state": state}
     return "https://www.tiktok.com/v2/auth/authorize/?" + urllib.parse.urlencode(q)
 
 
 def _token(data):
-    data = dict(data, client_key=os.environ["TIKTOK_CLIENT_KEY"], client_secret=os.environ["TIKTOK_CLIENT_SECRET"])
+    data = dict(data, client_key=_env("TIKTOK_CLIENT_KEY"), client_secret=_env("TIKTOK_CLIENT_SECRET"))
     r = requests.post(f"{API}/v2/oauth/token/", data=data, timeout=60,
                       headers={"Content-Type": "application/x-www-form-urlencoded"})
     j = r.json()
