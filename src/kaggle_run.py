@@ -32,7 +32,7 @@ def generate(items, tone, workdir, model="omnivoice"):
     return {i: os.path.join(out, f"slide_{i}.wav") for i, _ in items}
 
 
-def run_kernel(slug, script_text, workdir, gpu=True):
+def run_kernel(slug, script_text, workdir, gpu=True, max_wait_min=90, queue_limit_min=None):
     """Push a private GPU script kernel, wait for it, download output; returns output dir."""
     user = os.environ["KAGGLE_USERNAME"]
     kdir = os.path.join(workdir, "kernel_" + slug)
@@ -64,11 +64,14 @@ def run_kernel(slug, script_text, workdir, gpu=True):
         "    print('PUSHERR', type(e).__name__, getattr(e,'body',None) or getattr(getattr(e,'response',None),'text',None) or e); sys.exit(1)\n"), kdir], env=env)
     if r.returncode:
         raise SystemExit("kaggle push failed")
-    deadline = time.time() + 60 * 90
+    deadline = time.time() + 60 * max_wait_min
+    t_start = time.time()
     while time.time() < deadline:
         time.sleep(45)
         st = subprocess.run(["kaggle", "kernels", "status", f"{user}/{slug}"], capture_output=True, text=True, env=env).stdout
         print(st.strip(), flush=True)
+        if queue_limit_min and "queued" in st.lower() and time.time() - t_start > 60 * queue_limit_min:
+            raise RuntimeError("Kaggle kernel stuck in queue")
         if "complete" in st.lower():
             break
         if "error" in st.lower() or "cancel" in st.lower():

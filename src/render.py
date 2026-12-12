@@ -299,8 +299,11 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
         bgc = dict(cfg["bg_ai"]); bgc.update(topic.get("bg_ai", {}))
         tpl = tpl.replace("__SEEDS__", json.dumps([bgc.get("seed", 23)]))
         tpl = tpl.replace("__PROMPT__", repr(bgc.get("prompt")))
-        gout = run_kernel("ya-qaem-img3", tpl, workdir)
-        bg = ai_background(os.path.join(gout, "bg_0.png"))
+        try:
+            gout = run_kernel("ya-qaem-img3", tpl, workdir, max_wait_min=40, queue_limit_min=12)
+            bg = ai_background(os.path.join(gout, "bg_0.png"))
+        except Exception as e:          # Kaggle GPU queue is congested: ship with the built-in background instead of nothing
+            print("AI background skipped:", repr(e)[:200], flush=True)
         if topic.get("bg_title"):   # big title written over the generated picture
             from PIL import ImageDraw as _ID
             bt = _ID.Draw(bg)
