@@ -47,6 +47,12 @@ def main():
             chat = str(u["message"]["chat"]["id"])
             if OWNER and chat != OWNER:
                 continue
+            vid = u["message"].get("video") or (u["message"].get("document") if str(u["message"].get("document", {}).get("mime_type", "")).startswith("video/") else None)
+            if vid:
+                # a video sent/forwarded to the bot by the owner goes to the TikTok inbox as a draft
+                call("sendMessage", {"chat_id": chat, "text": "⏳ أرفع الفيديو لمسودات تيك توك..."})
+                send_to_tiktok(chat, vid["file_id"])
+                continue
             media = u["message"].get("voice") or u["message"].get("audio")
             if media:
                 # only the Telegram file_id is stored (useless without the bot token); the audio itself never enters the public repo
