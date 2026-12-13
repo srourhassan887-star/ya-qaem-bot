@@ -39,7 +39,16 @@ def send_to_tiktok(chat, file_id):
 
 
 def main():
-    updates = call("getUpdates", {"timeout": 0, "allowed_updates": json.dumps(["callback_query", "message"])})
+    pushed = os.environ.get("UPDATE_JSON", "").strip()
+    if pushed:
+        # instant mode: the Cloudflare webhook forwarded exactly one update
+        updates = [json.loads(pushed)]
+    else:
+        try:
+            updates = call("getUpdates", {"timeout": 0, "allowed_updates": json.dumps(["callback_query", "message"])})
+        except RuntimeError as e:  # webhook mode is on: polling is not allowed, nothing to do
+            print("polling skipped:", e)
+            return
     last = None
     for u in updates:
         last = u["update_id"]
@@ -91,7 +100,7 @@ def main():
             set_status(topic_id, "rejected")
             call("answerCallbackQuery", {"callback_query_id": cq["id"], "text": "تم الرفض"})
             call("sendMessage", {"chat_id": chat, "text": "❌ تم رفض هذا الفيديو ولن يُنشر."})
-    if last is not None:
+    if last is not None and not pushed:
         call("getUpdates", {"offset": last + 1, "timeout": 0, "limit": 1})
     print(f"processed {len(updates)} updates")
 
