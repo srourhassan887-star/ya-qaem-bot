@@ -1,0 +1,19 @@
+name: send-captions
+on:
+  workflow_dispatch:
+    inputs:
+      n:
+        description: "How many of the latest videos"
+        required: false
+        default: "2"
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests
+      - run: python src/send_captions.py
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          N: ${{ inputs.n }}
