@@ -21,14 +21,27 @@ def caption(topic, cfg):
     return text[:1000]
 
 
-def full_text(topic, cfg):
-    """Complete text, sources and review note: sent as separate messages (Telegram caps captions at 1024)."""
-    lines = [f"📌 {topic['title']}", ""] + list(topic["segments"])
-    lines += ["", "📚 المصادر:"] + [f"• {s}" for s in topic["sources"]]
-    if topic.get("note"):
-        lines += ["", f"⚠️ {topic['note']}"]
+def clean_source(src):
+    """Drop review-only remarks such as "(حسب ما أرسلتَه)" so the TikTok caption stays publishable."""
+    import re
+    return re.sub(r"\s*\((?:حسب|من)[^)]*\)", "", src).strip()
+
+
+def tiktok_caption(topic, cfg):
+    """Ready-to-paste TikTok description: basmala, title, text, sources, hashtags. No review notes."""
+    lines = ["✨ بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ ✨", "", f"📌 {topic['title']}", ""] + list(topic["segments"])
+    lines += ["", "📚 المصادر:"] + [f"• {clean_source(x)}" for x in topic["sources"]]
     lines += ["", cfg["hashtags"]]
     return "\n".join(lines)
+
+
+def review_note(topic):
+    return "⚠️ ملاحظات المراجعة (للاطلاع فقط، لا تنسخها للوصف):\n\n" + topic.get("note", "—")
+
+
+def full_text(topic, cfg):
+    """Kept for compatibility: the caption followed by the review note."""
+    return tiktok_caption(topic, cfg) + "\n\n" + review_note(topic)
 
 
 def send_long(chat_id, text):
@@ -61,7 +74,9 @@ def main():
               "reply_markup": json.dumps(keyboard), "supports_streaming": "true",
               "width": 1080, "height": 1920},
              files={"video": v}, timeout=300)
-    send_long(chat_id, "📝 النص الكامل (للنسخ كمنشور):\n\n" + full_text(topic, cfg))
+    send_long(chat_id, "📝 وصف تيك توك (انسخه جاهزًا):")
+    send_long(chat_id, tiktok_caption(topic, cfg))
+    send_long(chat_id, review_note(topic))
     topic["status"] = "sent"
     with open(TOPICS, "w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False, indent=2)
