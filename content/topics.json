@@ -263,8 +263,8 @@
       "bg_title": "قول الإمام علي",
       "bg_subtitle": "من حِكَم أمير المؤمنين عليه السلام",
       "bg_ai": {
-        "seed": 83,
-        "prompt": "cinematic majestic desert at dawn, a lone ancient stone arch and a long caravan path winding toward a glowing horizon, warm golden light breaking through deep blue clouds, calm and patient atmosphere, deep navy and gold colors, ultra detailed, no people, no faces, no text, large dark empty space in the center of the frame"
+        "seed": 97,
+        "prompt": "cinematic majestic mountain valley at sunrise, a calm winding river reflecting golden sky, a single old olive tree on a rocky hill, soft mist in the valley, deep teal and warm gold colors, wide peaceful landscape, ultra detailed, no people, no faces, no text"
       },
       "segments": [
         "قَالَ الْإِمَامُ عَلِيُّ بْنُ أَبِي طَالِبٍ عَلَيْهِ السَّلَامُ:",
