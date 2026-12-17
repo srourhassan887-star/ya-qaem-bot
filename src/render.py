@@ -333,10 +333,12 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
     echos.append(None)
     rate, pitch = cfg.get("rate", "-8%"), cfg.get("pitch", "+0Hz")
 
+    off = 1 if cfg.get("basmala") else 0
+    muted = {i + off for i in topic.get("unvoiced", [])}   # shown on screen, not read aloud
     prefetched = {}
     if cfg.get("engine") == "kaggle" and not silent:
         from kaggle_run import generate as kaggle_generate
-        prefetched = kaggle_generate(list(enumerate(spoken)), cfg.get("clone", {}).get("tone", 2), workdir, cfg.get("kaggle_model", "omnivoice"))
+        prefetched = kaggle_generate([(i, t) for i, t in enumerate(spoken) if i not in muted], cfg.get("clone", {}).get("tone", 2), workdir, cfg.get("kaggle_model", "omnivoice"))
     clips = []
     for i, ((text, kind, footer), say) in enumerate(zip(slides, spoken)):
         png = os.path.join(workdir, f"s{i}.png")
@@ -344,6 +346,10 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
         mp3 = os.path.join(workdir, f"s{i}.mp3")
         if silent:
             dur = max(2.5, len(say) / 13)
+        elif i in muted:
+            dur = max(4.0, len(text) / 8.5)
+            run(["ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", f"{dur:.2f}",
+                 "-c:a", "libmp3lame", mp3])
         else:
             raw = mp3 + ".raw.mp3"
             a = cfg.get("audio", {})
