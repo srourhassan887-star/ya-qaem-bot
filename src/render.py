@@ -347,7 +347,8 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
         if silent:
             dur = max(2.5, len(say) / 13)
         elif i in muted:
-            dur = max(4.0, len(text) / 8.5)
+            tot = sum(len(texts[j]) for j in muted) or 1
+            dur = max(4.0, topic.get("unvoiced_seconds", 0) * len(text) / tot, len(text) / 8.5)
             run(["ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", f"{dur:.2f}",
                  "-c:a", "libmp3lame", mp3])
         else:
