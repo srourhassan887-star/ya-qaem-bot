@@ -378,5 +378,6 @@
   "bg_ai": {
     "seed": 23
   },
-  "anim": true
+  "anim": true,
+  "intro": "door_video"
 }
