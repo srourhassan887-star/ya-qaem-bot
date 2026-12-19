@@ -60,7 +60,7 @@ def _rod(w, color=ROD):
     return img
 
 
-def render_clip(base_img, lines, font, lh, color_hint, footer_lines, f_src, dur, audio, out, W, H, FPS, shape, wrap):
+def render_clip(base_img, lines, font, lh, color_hint, footer_lines, f_src, dur, audio, out, W, H, FPS, shape, wrap, bg_video=None):
     """base_img: background with series/channel already drawn. lines: pre-wrapped text lines (logical order)."""
     margin_x = 120
     pw = W - 2 * margin_x
@@ -113,6 +113,12 @@ def render_clip(base_img, lines, font, lh, color_hint, footer_lines, f_src, dur,
         stdin=subprocess.PIPE)
     nfr = int(round(dur * FPS))
     base_np = np.array(base_img.convert("RGB"))
+    dec = None
+    if bg_video:      # moving background: decode a looped video; the title/series text in base_img is screened on top
+        dec = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-stream_loop", "-1", "-i", bg_video, "-t", f"{dur:.2f}",
+                                "-vf", f"scale={W}:{H}:flags=bicubic,fps={FPS}", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"],
+                               stdout=subprocess.PIPE)
+        fsz = W * H * 3
     gy, gx = np.mgrid[0:ph, 0:pw].astype(np.float32)
     gx -= pw / 2; gy -= ph / 2
     R0 = min(pw, ph) * 0.42
@@ -131,7 +137,15 @@ def render_clip(base_img, lines, font, lh, color_hint, footer_lines, f_src, dur,
         if t < t_open: q = t / t_open
         elif t > dur - t_close: q = (dur - t) / t_close
         else: q = 1.0
-        frame = Image.fromarray(base_np.copy())
+        if dec is not None:
+            buf = dec.stdout.read(fsz)
+            if len(buf) < fsz:
+                buf = last_buf
+            last_buf = buf
+            vid = np.frombuffer(buf, np.uint8).reshape(H, W, 3).astype(np.float32) * 0.62
+            frame = Image.fromarray(np.maximum(vid, base_np.astype(np.float32)).astype(np.uint8))
+        else:
+            frame = Image.fromarray(base_np.copy())
         if q > 0.01:
             a_, b_, n_, s_ = morph(min(q, 1.0))
             full = q >= 0.999
