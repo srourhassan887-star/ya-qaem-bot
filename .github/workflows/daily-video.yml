@@ -16,6 +16,8 @@ jobs:
           python-version: "3.11"
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-hosny-amiri fonts-noto-core libraqm0 libfribidi0
       - run: pip install -r requirements.txt
+      - name: Optional calligraphy font
+        run: mkdir -p fonts && (curl -fsSL https://github.com/google/fonts/raw/main/ofl/arefruqaa/ArefRuqaa-Bold.ttf -o fonts/ArefRuqaa-Bold.ttf || rm -f fonts/ArefRuqaa-Bold.ttf)
       - name: Install voice-clone engine (only if enabled)
         run: |
           if grep -q '"engine": "kaggle"' content/topics.json; then
@@ -37,5 +39,5 @@ jobs:
       - name: Save topic status
         run: |
           git config user.name "bot"; git config user.email "bot@users.noreply.github.com"
-          git add content/topics.json
+          git add content/topics.json content/bg 2>/dev/null || git add content/topics.json
           git diff --cached --quiet || (git commit -m "topic sent" && git pull --rebase && git push)

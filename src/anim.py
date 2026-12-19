@@ -26,12 +26,38 @@ def _parchment(w, h, seed=3):
     ex = np.minimum(xx, w - 1 - xx) / (w * 0.5)
     ey = np.minimum(yy, h - 1 - yy) / (h * 0.5)
     edge = np.minimum(ex * 4, ey * 4).clip(0, 1)
-    base *= (0.62 + 0.38 * edge)[..., None]          # darker, aged edges
+    base *= (0.80 + 0.20 * edge)[..., None]          # darker, aged edges
     im = Image.fromarray(base.clip(0, 255).astype(np.uint8))
     d = ImageDraw.Draw(im)
     d.rectangle([14, 14, w - 15, h - 15], outline=(150, 110, 50), width=3)
     d.rectangle([26, 26, w - 27, h - 27], outline=(176, 138, 70), width=1)
+    import math
+    gold, gl = (150, 110, 50), (186, 146, 76)
+    for cx, cy, sx, sy in ((40, 40, 1, 1), (w - 41, 40, -1, 1), (40, h - 41, 1, -1), (w - 41, h - 41, -1, -1)):
+        for k, r in enumerate((34, 24, 14)):          # small eight-point star motif in every corner
+            pts = [(cx + sx * r * math.cos(a * math.pi / 4) * (1 if a % 2 == 0 else 0.55),
+                    cy + sy * r * math.sin(a * math.pi / 4) * (1 if a % 2 == 0 else 0.55)) for a in range(8)]
+            d.polygon(pts, outline=gold if k != 1 else gl)
+        d.ellipse([cx - 4, cy - 4, cx + 4, cy + 4], fill=gold)
+    for yy in (44, h - 45):                            # slim ornamented rule at top and bottom
+        d.line([(w // 2 - 190, yy), (w // 2 - 24, yy)], fill=gold, width=2)
+        d.line([(w // 2 + 24, yy), (w // 2 + 190, yy)], fill=gold, width=2)
+        d.polygon([(w // 2, yy - 9), (w // 2 + 9, yy), (w // 2, yy + 9), (w // 2 - 9, yy)], fill=gold)
     return im
+
+
+def _rod(w, color=ROD):
+    """Cylindrical scroll rod: dark edges, bright highlight, round end caps."""
+    hh = 30
+    col = np.zeros((hh, 1, 3), np.float32)
+    for i in range(hh):
+        t = i / (hh - 1)
+        lit = 0.75 + 1.1 * np.exp(-((t - 0.30) / 0.20) ** 2) - 0.45 * t
+        col[i, 0] = np.array(color, np.float32) * lit + np.array((120, 85, 40), np.float32) * max(0, lit - 1.0)
+    img = Image.fromarray(np.repeat(col, w, axis=1).clip(0, 255).astype(np.uint8))
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, w - 1, 1], fill=(30, 18, 8)); d.rectangle([0, hh - 2, w - 1, hh - 1], fill=(30, 18, 8))
+    return img
 
 
 def render_clip(base_img, lines, font, lh, color_hint, footer_lines, f_src, dur, audio, out, W, H, FPS, shape, wrap):
@@ -47,6 +73,7 @@ def render_clip(base_img, lines, font, lh, color_hint, footer_lines, f_src, dur,
     cy = H // 2 + 20
     x0 = margin_x
     paper = _parchment(pw, ph)
+    rod_img = _rod(pw + 68)
 
     # ink layer: alpha mask + rows per line
     ink = Image.new("L", (pw, ph), 0)
@@ -113,9 +140,11 @@ def render_clip(base_img, lines, font, lh, color_hint, footer_lines, f_src, dur,
             frame.paste(sh, (x0 - 40, y0 - 40), sh)
             frame.paste(pap, (x0, y0))
             d = ImageDraw.Draw(frame)
-            for ry in (y0 - 14, y0 + pap.height - 6):       # scroll rods
-                d.rounded_rectangle([x0 - 34, ry, x0 + pw + 34, ry + 22], radius=11, fill=ROD)
-                d.rounded_rectangle([x0 - 28, ry + 3, x0 + pw + 28, ry + 8], radius=3, fill=ROD_HI)
+            for ry in (y0 - 18, y0 + pap.height - 10):       # scroll rods with round gold knobs
+                frame.paste(rod_img, (x0 - 34, ry))
+                for kx in (x0 - 50, x0 + pw + 34):
+                    d.ellipse([kx - 4, ry - 3, kx + 24, ry + 33], fill=(120, 86, 38), outline=(40, 24, 10), width=2)
+                    d.ellipse([kx + 2, ry + 3, kx + 12, ry + 13], fill=ROD_HI)
         proc.stdin.write(frame.tobytes())
     proc.stdin.close()
     proc.wait()
