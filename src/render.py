@@ -423,6 +423,11 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
              "-preset", "veryfast", "-crf", "23", "-r", str(FPS), "-c:a", "aac",
              "-ar", "44100", "-ac", "2", "-shortest", clip])
         clips.append(clip)
+    if topic.get("intro") == "door":          # carved door + light + "أنا مدينة العلم وعلي بابها"
+        import door_intro
+        pre = os.path.join(workdir, "intro_door.mp4")
+        door_intro.make_intro(pre, font_path, shape, W, H, FPS)
+        clips.insert(0, pre)
     lst = os.path.join(workdir, "list.txt")
     with open(lst, "w") as f:
         f.write("".join(f"file '{os.path.abspath(c)}'\n" for c in clips))
