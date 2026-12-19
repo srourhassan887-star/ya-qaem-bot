@@ -77,3 +77,33 @@ if __name__ == "__main__":
     sys.path.insert(0, HERE)
     import render
     make_intro(sys.argv[1], render.find_font(), render.shape)
+
+
+def flood_iris(out, last_frame, base_img, W=1080, H=1920, FPS=30, dur=2.0):
+    """From the last intro frame the light floods the whole screen, then a circle opens in it
+    (a glowing ring) and shows the video background where the scroll will unfold."""
+    a = np.array(last_frame.convert("RGB").resize((W, H)), np.float32)
+    b = np.array(base_img.convert("RGB").resize((W, H)), np.float32)
+    flood = np.zeros((H, W, 3), np.float32); flood[:] = (255, 226, 160)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    rr = np.sqrt((xx - W / 2) ** 2 + (yy - H / 2) ** 2)
+    rmax = math.hypot(W / 2, H / 2) + 40
+    proc = subprocess.Popen(
+        ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+         "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", f"{dur:.2f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+         "-pix_fmt", "yuv420p", "-r", str(FPS), "-c:a", "aac", "-ar", "44100", "-ac", "2", "-shortest", out],
+        stdin=subprocess.PIPE)
+    t1, t2 = 0.7, 0.9                                   # flood duration, hold before the circle opens
+    for fi in range(int(round(dur * FPS))):
+        t = fi / FPS
+        if t < t1:
+            f = a * (1 - _ease(t / t1)) + flood * _ease(t / t1)
+        else:
+            R = rmax * _ease((t - t2) / (dur - t2)) if t > t2 else 0.0
+            inside = (rr < R)[..., None]
+            ring = np.exp(-((rr - R) / 26.0) ** 2)[..., None] * (1.0 if R > 0 else 0.0)
+            f = np.where(inside, b, flood)
+            f = f + ring * np.array((255, 215, 140), np.float32) * 0.9
+        proc.stdin.write(f.clip(0, 255).astype(np.uint8).tobytes())
+    proc.stdin.close(); proc.wait()
+    return out

@@ -423,7 +423,20 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
              "-preset", "veryfast", "-crf", "23", "-r", str(FPS), "-c:a", "aac",
              "-ar", "44100", "-ac", "2", "-shortest", clip])
         clips.append(clip)
-    if topic.get("intro") == "door":          # carved door + light + "أنا مدينة العلم وعلي بابها"
+    if topic.get("intro") == "door_video":     # his own door clip, then the light floods and a circle opens to the scroll
+        import door_intro
+        src_intro = os.path.join(os.path.dirname(__file__), "..", "assets", "intro_door.mp4")
+        last = os.path.join(workdir, "intro_last.png")
+        run(["ffmpeg", "-y", "-sseof", "-0.15", "-i", src_intro, "-frames:v", "1", last])
+        base = bg.copy().convert("RGB")
+        bd = ImageDraw.Draw(base)
+        f_small = ImageFont.truetype(font_path, 46)
+        bd.text((W / 2, 150), shape(series), font=f_small, fill=GOLD, anchor="mm")
+        bd.text((W / 2, H - 140), shape(channel), font=f_small, fill=GOLD, anchor="mm")
+        trans = os.path.join(workdir, "intro_flood.mp4")
+        door_intro.flood_iris(trans, Image.open(last), base, W, H, FPS)
+        clips[:0] = [src_intro, trans]
+    elif topic.get("intro") == "door":          # carved door + light + "أنا مدينة العلم وعلي بابها"
         import door_intro
         pre = os.path.join(workdir, "intro_door.mp4")
         door_intro.make_intro(pre, font_path, shape, W, H, FPS)
