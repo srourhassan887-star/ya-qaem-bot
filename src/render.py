@@ -424,15 +424,9 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
              "-ar", "44100", "-ac", "2", "-shortest", clip])
         clips.append(clip)
     intro_kind = topic.get("intro", cfg.get("intro"))
-    if intro_kind == "door_video":     # his own door clip, then the light floods and a circle opens to the scroll
-        import door_intro
+    if intro_kind == "door_video":     # his own door clip exactly as made
         src_intro = os.path.join(os.path.dirname(__file__), "..", "assets", "intro_door.mp4")
         clips[:0] = [src_intro]            # his clip exactly as made, then straight into the scroll (no extra transition)
-    elif intro_kind == "door":          # carved door + light + "أنا مدينة العلم وعلي بابها"
-        import door_intro
-        pre = os.path.join(workdir, "intro_door.mp4")
-        door_intro.make_intro(pre, font_path, shape, W, H, FPS)
-        clips.insert(0, pre)
     lst = os.path.join(workdir, "list.txt")
     with open(lst, "w") as f:
         f.write("".join(f"file '{os.path.abspath(c)}'\n" for c in clips))

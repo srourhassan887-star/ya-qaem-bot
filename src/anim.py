@@ -96,7 +96,7 @@ def render_clip(base_img, lines, font, lh, color_hint, footer_lines, f_src, dur,
     ink_a = np.array(ink, np.uint8)
     inkcol = np.zeros((ph, pw, 3), np.float32); inkcol[:] = INK
 
-    t_open, t_close = 0.9, 0.8
+    t_open, t_close = 1.4, 1.1
     t_w0 = t_open + 0.15
     t_w1 = max(t_w0 + 1.0, dur - t_close - 0.6)
     total = sum(s[4] for s in spans)
@@ -113,38 +113,59 @@ def render_clip(base_img, lines, font, lh, color_hint, footer_lines, f_src, dur,
         stdin=subprocess.PIPE)
     nfr = int(round(dur * FPS))
     base_np = np.array(base_img.convert("RGB"))
+    gy, gx = np.mgrid[0:ph, 0:pw].astype(np.float32)
+    gx -= pw / 2; gy -= ph / 2
+    R0 = min(pw, ph) * 0.42
+
+    def morph(q):
+        """q 0..1: a paper circle grows from the centre, then turns into the normal rectangular page."""
+        if q < 0.45:
+            r = R0 * _ease(q / 0.45)
+            return r, r, 2.0, 0.0
+        s_ = _ease((q - 0.45) / 0.55)
+        return R0 + (pw / 2 - R0) * s_, R0 + (ph / 2 - R0) * s_, 2.0 + 22.0 * s_, s_
+
+    t_open, t_close = 1.4, 1.1
     for fi in range(nfr):
         t = fi / FPS
-        if t < t_open: p = _ease(t / t_open)
-        elif t > dur - t_close: p = _ease((dur - t) / t_close)
-        else: p = 1.0
+        if t < t_open: q = t / t_open
+        elif t > dur - t_close: q = (dur - t) / t_close
+        else: q = 1.0
         frame = Image.fromarray(base_np.copy())
-        if p > 0.01:
-            h = max(10, int(ph * p))
-            y0 = cy - h // 2
-            if p >= 0.999:
-                pap = paper.copy()
-                arr = np.array(pap, np.float32)
+        if q > 0.01:
+            a_, b_, n_, s_ = morph(min(q, 1.0))
+            full = q >= 0.999
+            arr = np.array(paper, np.float32)
+            if full:
                 for (r0, r1, xa, xb, ch), (ta, tb) in zip(spans, wins):
                     f = _ease((t - ta) / max(tb - ta, 1e-3))
                     if f <= 0: continue
                     cut = int(xb - f * (xb - xa))           # reveal from the right edge to the left
                     m = ink_a[r0:r1, cut:xb].astype(np.float32)[..., None] / 255.0
                     arr[r0:r1, cut:xb] = arr[r0:r1, cut:xb] * (1 - m) + inkcol[r0:r1, cut:xb] * m
-                pap = Image.fromarray(arr.astype(np.uint8))
-            else:
-                pap = paper.resize((pw, h), Image.BILINEAR)
-            sh = Image.new("RGBA", (pw + 80, pap.height + 80), (0, 0, 0, 0))
-            ImageDraw.Draw(sh).rectangle([40, 50, pw + 40, pap.height + 50], fill=(0, 0, 0, 150))
-            sh = sh.filter(ImageFilter.GaussianBlur(14))
-            frame.paste(sh, (x0 - 40, y0 - 40), sh)
-            frame.paste(pap, (x0, y0))
-            d = ImageDraw.Draw(frame)
-            for ry in (y0 - 18, y0 + pap.height - 10):       # scroll rods with round gold knobs
-                frame.paste(rod_img, (x0 - 34, ry))
-                for kx in (x0 - 50, x0 + pw + 34):
-                    d.ellipse([kx - 4, ry - 3, kx + 24, ry + 33], fill=(120, 86, 38), outline=(40, 24, 10), width=2)
-                    d.ellipse([kx + 2, ry + 3, kx + 12, ry + 13], fill=ROD_HI)
-        proc.stdin.write(frame.tobytes())
+            dist = (np.abs(gx / max(a_, 1)) ** n_ + np.abs(gy / max(b_, 1)) ** n_) ** (1.0 / n_)
+            alpha = np.clip((1.0 - dist) * min(a_, b_) / 2.0, 0, 1)
+            pap = Image.fromarray(arr.astype(np.uint8)).convert("RGBA")
+            pap.putalpha(Image.fromarray((alpha * 255).astype(np.uint8)))
+            x0, y0 = margin_x, cy - ph // 2
+            sh = Image.new("RGBA", (pw + 120, ph + 120), (0, 0, 0, 0))
+            sh.putalpha(Image.fromarray((np.pad(alpha, 60) * 150).astype(np.uint8)))
+            sh = sh.filter(ImageFilter.GaussianBlur(16))
+            frame.paste(sh, (x0 - 60, y0 - 50), sh)
+            frame.paste(pap, (x0, y0), pap)
+            ra = 0.0 if s_ <= 0.7 else min(1.0, (s_ - 0.7) / 0.3)
+            if q >= 0.999: ra = 1.0
+            if ra > 0.01:
+                lay = Image.new("RGBA", frame.size, (0, 0, 0, 0))
+                ld = ImageDraw.Draw(lay)
+                for ry in (y0 - 18, y0 + ph - 10):       # scroll rods with round gold knobs
+                    lay.paste(rod_img, (x0 - 34, ry))
+                    for kx in (x0 - 50, x0 + pw + 34):
+                        ld.ellipse([kx - 4, ry - 3, kx + 24, ry + 33], fill=(120, 86, 38), outline=(40, 24, 10), width=2)
+                        ld.ellipse([kx + 2, ry + 3, kx + 12, ry + 13], fill=ROD_HI)
+                if ra < 1.0:
+                    lay.putalpha(lay.getchannel("A").point(lambda v: int(v * ra)))
+                frame.paste(lay, (0, 0), lay)
+        proc.stdin.write(frame.convert("RGB").tobytes())
     proc.stdin.close()
     proc.wait()
