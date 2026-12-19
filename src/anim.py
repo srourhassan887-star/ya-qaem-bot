@@ -98,7 +98,7 @@ def render_clip(base_img, lines, font, lh, color_hint, footer_lines, f_src, dur,
 
     t_open, t_close = 1.4, 1.1
     t_w0 = t_open + 0.15
-    t_w1 = max(t_w0 + 1.0, dur - t_close - 0.6)
+    t_w1 = max(t_w0 + 1.0, dur - t_close - 0.9)
     total = sum(s[4] for s in spans)
     wins, acc = [], 0
     for s in spans:
@@ -108,7 +108,7 @@ def render_clip(base_img, lines, font, lh, color_hint, footer_lines, f_src, dur,
 
     proc = subprocess.Popen(
         ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
-         "-i", "-", "-i", audio, "-t", f"{dur:.2f}", "-af", "apad", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+         "-i", "-", "-i", audio, "-t", f"{dur:.2f}", "-af", f"adelay={int(t_w0 * 1000)}:all=1,apad", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
          "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "44100", "-ac", "2", "-shortest", out],
         stdin=subprocess.PIPE)
     nfr = int(round(dur * FPS))

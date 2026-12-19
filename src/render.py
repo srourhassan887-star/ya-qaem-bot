@@ -392,6 +392,8 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
                 asyncio.run(synth(say, voice, raw, rate, pitch))
                 shutil.copy(raw, mp3)
             dur = duration(mp3) + 0.7
+            if cfg.get("anim"):
+                dur = duration(mp3) + 3.6      # paper opens (1.4s) -> voice + writing -> short hold -> paper closes (1.1s)
         clip = os.path.join(workdir, f"c{i}.mp4")
         if cfg.get("anim") and not silent:
             import anim
