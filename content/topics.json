@@ -393,7 +393,7 @@
     "bass_db": 2,
     "honorific": "plain"
   },
-  "engine": "kaggle",
+  "engine": "clone",
   "kaggle_model": "chatterbox",
   "allah_plain": true,
   "isnad_plain": true,
