@@ -301,7 +301,7 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
     if topic.get("bg_video", cfg.get("bg_video")) and cfg.get("anim") and not silent and os.path.exists(door_src):
         # his own door video as the moving background of the whole video: first seconds, played forward then backward (seamless loop)
         bgvid = os.path.join(workdir, "bg_loop.mp4")
-        run(["ffmpeg", "-y", "-loglevel", "error", "-t", "4", "-i", door_src, "-an", "-vf",
+        run(["ffmpeg", "-y", "-loglevel", "error", "-t", "2.2", "-i", door_src, "-an", "-vf",
              "scale=-2:960,crop=540:960,fps=24,split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0",
              "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", bgvid])
         bg = Image.new("RGB", (W, H), (0, 0, 0))
