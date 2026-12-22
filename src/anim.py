@@ -60,8 +60,11 @@ def _rod(w, color=ROD):
     return img
 
 
-def render_clip(base_img, lines, font, lh, color_hint, footer_lines, f_src, dur, audio, out, W, H, FPS, shape, wrap, bg_video=None):
-    """base_img: background with series/channel already drawn. lines: pre-wrapped text lines (logical order)."""
+def render_clip(base_img, lines, font, lh, color_hint, footer_lines, f_src, dur, audio, out, W, H, FPS, shape, wrap, bg_video=None,
+                hold=False, first=True, box=None, dim=0.62, bg_start=0.0):
+    """base_img: background with series/channel already drawn. lines: pre-wrapped text lines (logical order).
+    hold: one page for the whole video - it opens on the first slide only and never closes; the words fade out between slides.
+    box: (top, bottom) fixed page rows. dim: brightness of the moving background. bg_start: where this slide starts in it."""
     margin_x = 120
     pw = W - 2 * margin_x
     n = len(lines)
@@ -71,6 +74,9 @@ def render_clip(base_img, lines, font, lh, color_hint, footer_lines, f_src, dur,
     text_h = n * lh + (len(foot) * 62 + 40 if foot else 0)
     ph = int(min(text_h + 220, H - 520))
     cy = H // 2 + 20
+    if hold:
+        top_, bot_ = box or (cy - 560, cy + 560)
+        ph, cy = bot_ - top_, (top_ + bot_) // 2
     x0 = margin_x
     paper = _parchment(pw, ph)
     rod_img = _rod(pw + 68)
@@ -97,6 +103,8 @@ def render_clip(base_img, lines, font, lh, color_hint, footer_lines, f_src, dur,
     inkcol = np.zeros((ph, pw, 3), np.float32); inkcol[:] = INK
 
     t_open, t_close = 1.4, 1.1
+    if hold:
+        t_open, t_close = (1.4 if first else 0.0), 0.0
     t_w0 = t_open + 0.15
     t_w1 = max(t_w0 + 1.0, dur - t_close - 0.9)
     total = sum(s[4] for s in spans)
@@ -115,7 +123,7 @@ def render_clip(base_img, lines, font, lh, color_hint, footer_lines, f_src, dur,
     base_np = np.array(base_img.convert("RGB"))
     dec = None
     if bg_video:      # moving background: decode a looped video; the title/series text in base_img is screened on top
-        dec = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-stream_loop", "-1", "-i", bg_video, "-t", f"{dur:.2f}",
+        dec = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-stream_loop", "-1", "-ss", f"{bg_start:.3f}", "-i", bg_video, "-t", f"{dur:.2f}",
                                 "-vf", f"scale={W}:{H}:flags=bicubic,fps={FPS}", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"],
                                stdout=subprocess.PIPE)
         fsz = W * H * 3
@@ -131,18 +139,17 @@ def render_clip(base_img, lines, font, lh, color_hint, footer_lines, f_src, dur,
         s_ = _ease((q - 0.45) / 0.55)
         return R0 + (pw / 2 - R0) * s_, R0 + (ph / 2 - R0) * s_, 2.0 + 22.0 * s_, s_
 
-    t_open, t_close = 1.4, 1.1
     for fi in range(nfr):
         t = fi / FPS
         if t < t_open: q = t / t_open
-        elif t > dur - t_close: q = (dur - t) / t_close
+        elif t_close and t > dur - t_close: q = (dur - t) / t_close
         else: q = 1.0
         if dec is not None:
             buf = dec.stdout.read(fsz)
             if len(buf) < fsz:
                 buf = last_buf
             last_buf = buf
-            vid = np.frombuffer(buf, np.uint8).reshape(H, W, 3).astype(np.float32) * 0.62
+            vid = np.frombuffer(buf, np.uint8).reshape(H, W, 3).astype(np.float32) * dim
             frame = Image.fromarray(np.maximum(vid, base_np.astype(np.float32)).astype(np.uint8))
         else:
             frame = Image.fromarray(base_np.copy())
@@ -151,11 +158,12 @@ def render_clip(base_img, lines, font, lh, color_hint, footer_lines, f_src, dur,
             full = q >= 0.999
             arr = np.array(paper, np.float32)
             if full:
+                fade = _ease((dur - t) / 0.45) if hold else 1.0      # hold: old words fade away, the page stays
                 for (r0, r1, xa, xb, ch), (ta, tb) in zip(spans, wins):
                     f = _ease((t - ta) / max(tb - ta, 1e-3))
                     if f <= 0: continue
                     cut = int(xb - f * (xb - xa))           # reveal from the right edge to the left
-                    m = ink_a[r0:r1, cut:xb].astype(np.float32)[..., None] / 255.0
+                    m = ink_a[r0:r1, cut:xb].astype(np.float32)[..., None] / 255.0 * fade
                     arr[r0:r1, cut:xb] = arr[r0:r1, cut:xb] * (1 - m) + inkcol[r0:r1, cut:xb] * m
             dist = (np.abs(gx / max(a_, 1)) ** n_ + np.abs(gy / max(b_, 1)) ** n_) ** (1.0 / n_)
             alpha = np.clip((1.0 - dist) * min(a_, b_) / 2.0, 0, 1)

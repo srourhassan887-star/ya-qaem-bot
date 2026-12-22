@@ -296,14 +296,25 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
         for cand in glob.glob(os.path.join(os.path.dirname(__file__), "..", "fonts", "ArefRuqaa-Bold.ttf")):
             font_path = cand
     bg = background()
-    door_src = os.path.join(os.path.dirname(__file__), "..", "assets", "door_src.mp4")
+    assets = os.path.join(os.path.dirname(__file__), "..", "assets")
+    door_src = os.path.join(assets, "door_src.mp4")
+    own_bg = topic.get("bg_video_file")        # a clip he made for this topic: played backward then forward, continuing from the intro
+    hold = topic.get("paper_hold", cfg.get("paper_hold", False))
+    bg_pos = 0.0
     bgvid = None
     if topic.get("bg_video", cfg.get("bg_video")) and cfg.get("anim") and not silent and os.path.exists(door_src):
         # his own door video as the moving background of the whole video: first seconds, played forward then backward (seamless loop)
         bgvid = os.path.join(workdir, "bg_loop.mp4")
-        run(["ffmpeg", "-y", "-loglevel", "error", "-t", "2.2", "-i", door_src, "-an", "-vf",
-             "scale=-2:960,crop=540:960,fps=24,split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0",
-             "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", bgvid])
+        if own_bg:
+            one = os.path.join(workdir, "bg_one.mp4")
+            run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(assets, own_bg), "-an", "-vf",
+                 "scale=720:1280,fps=24,split[a][b];[b]reverse[r];[r][a]concat=n=2:v=1:a=0",
+                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", one])
+            run(["ffmpeg", "-y", "-loglevel", "error", "-stream_loop", "14", "-i", one, "-c", "copy", bgvid])
+        else:
+            run(["ffmpeg", "-y", "-loglevel", "error", "-t", "2.2", "-i", door_src, "-an", "-vf",
+                 "scale=-2:960,crop=540:960,fps=24,split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0",
+                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", bgvid])
         bg = Image.new("RGB", (W, H), (0, 0, 0))
     if (cfg.get("bg_ai") or bgvid) and not silent:
         root = os.path.join(os.path.dirname(__file__), "..")
@@ -407,7 +418,7 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
                 shutil.copy(raw, mp3)
             dur = duration(mp3) + 0.7
             if cfg.get("anim"):
-                dur = duration(mp3) + 3.6      # paper opens (1.4s) -> voice + writing -> short hold -> paper closes (1.1s)
+                dur = duration(mp3) + ((3.6 if i == 0 else 2.0) if hold else 3.6)      # paper opens (1.4s) -> voice + writing -> short hold -> paper closes (1.1s)
         clip = os.path.join(workdir, f"c{i}.mp4")
         if cfg.get("anim") and not silent:
             import anim
@@ -417,15 +428,19 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
             bd.text((W / 2, 150), shape(series), font=f_small, fill=GOLD, anchor="mm")
             bd.text((W / 2, H - 140), shape(channel), font=f_small, fill=GOLD, anchor="mm")
             size = 84 if kind == "title" else 64
+            box = topic.get("paper_box")
+            room = (box[1] - box[0] - 200) if (hold and box) else 900
             while True:
                 font = ImageFont.truetype(font_path, size)
                 lines = wrap(text, font, W - 240 - 130)
                 lh = int(size * 1.7)
-                if len(lines) * lh <= (700 if footer else 900) or size <= 40:
+                if len(lines) * lh <= ((room - 62 * 2 * len(footer) if hold and box else 700) if footer else room) or size <= 40:
                     break
                 size -= 4
             anim.render_clip(base, lines, font, lh, None, footer, ImageFont.truetype(font_path, 36), dur, mp3, clip,
-                             W, H, FPS, shape, wrap, bg_video=bgvid)
+                             W, H, FPS, shape, wrap, bg_video=bgvid,
+                             hold=hold, first=(i == 0), box=box, dim=topic.get("bg_dim", 0.62), bg_start=bg_pos)
+            bg_pos += dur
             clips.append(clip)
             continue
         vf = (f"scale=2160:-1,zoompan=z='min(1+0.0003*on,1.05)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={W}x{H}:fps={FPS},"
@@ -443,6 +458,8 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
     if intro_kind == "door_video":     # his own door clip exactly as made
         src_intro = os.path.join(os.path.dirname(__file__), "..", "assets", "intro_door.mp4")
         clips[:0] = [src_intro]            # his clip exactly as made, then straight into the scroll (no extra transition)
+    elif intro_kind and os.path.exists(os.path.join(assets, intro_kind)):   # a clip made for this topic
+        clips[:0] = [os.path.join(assets, intro_kind)]
     lst = os.path.join(workdir, "list.txt")
     with open(lst, "w") as f:
         f.write("".join(f"file '{os.path.abspath(c)}'\n" for c in clips))
