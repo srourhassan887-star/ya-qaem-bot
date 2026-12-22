@@ -405,6 +405,30 @@
       "intro": "none",
       "bg_video": false,
       "font": "ruqaa"
+    },
+    {
+      "id": "ali-009",
+      "status": "pending",
+      "title": "قول الإمام علي (9): فاعل الخير خير منه",
+      "bg_title": "قول الإمام علي",
+      "bg_subtitle": "من حِكَم أمير المؤمنين عليه السلام",
+      "bg_ai": {
+        "seed": 347,
+        "prompt": "cinematic calm night scene, an ornate brass islamic lantern glowing warmly on a dark stone terrace, golden light rays spreading outward from it, small white flowers blooming in the pool of its light, starry indigo sky with a thin crescent moon, deep indigo and warm gold colors, serene and hopeful atmosphere, ultra detailed, no people, no faces, no text, large dark empty space in the center of the frame"
+      },
+      "segments": [
+        "قَالَ الْإِمَامُ عَلِيٌّ عَلَيْهِ السَّلَامُ:",
+        "فَاعِلُ الْخَيْرِ خَيْرٌ مِنْهُ، وَفَاعِلُ الشَّرِّ شَرٌّ مِنْهُ.",
+        "تُبْرِزُ هَذِهِ الْحِكْمَةُ قَاعِدَةً فِي تَقْيِيمِ الْإِنْسَانِ وَأَفْعَالِهِ؛ فَصَانِعُ الْخَيْرِ أَعْظَمُ قِيمَةً وَشَرَفًا مِنَ الْفِعْلِ نَفْسِهِ، لِأَنَّهُ مَصْدَرُهُ.",
+        "وَصَانِعُ الشَّرِّ أَسْوَأُ مِنَ الشَّرِّ ذَاتِهِ، لِأَنَّ وُجُودَهُ وَإِرَادَتَهُ هُمَا السَّبَبُ فِي ظُهُورِهِ."
+      ],
+      "sources": [
+        "نهج البلاغة، قسم الحِكم، الحكمة رقم 32 (33 في بعض الطبعات)"
+      ],
+      "note": "راجع قبل الموافقة: الحكمة رقم 32 بترقيم صبحي الصالح، والنص مطابق لما أعرفه من نهج البلاغة، والمصدر كما هو بالأرشيف حرفيًا. اخترتها لأنها آخر حكمة للإمام علي بالأرشيف وما إلها فيديو (الحكمتان 161 و172 كمان بلا فيديو). الشرح من الأرشيف بعد تشكيله. الخلفية صورة جديدة (فانوس منير بين الزهور)، رسمتها مباشرة لأن طابور Kaggle عالق اليوم.",
+      "series": "قول الإمام علي",
+      "bg_video": false,
+      "font": "ruqaa"
     }
   ],
   "basmala": true,
