@@ -25,17 +25,22 @@ def _load():
     return _model
 
 
-def _ref(tone):
-    if tone not in _refs:
+def _ref(tone, clean=False):
+    key = (tone, clean)
+    if key not in _refs:
         from telegram_api import download
         voices = json.load(open(os.path.join(_HERE, "..", "content", "voice_ref.json")))["voices"]
-        raw, wav = f"/tmp/ref{tone}.oga", f"/tmp/ref{tone}.wav"
-        download(voices[tone - 1]["file_id"], raw)
+        raw, wav = f"/tmp/ref{tone}.oga", f"/tmp/ref{tone}{'_clean' if clean else ''}.wav"
+        if not os.path.exists(raw):
+            download(voices[tone - 1]["file_id"], raw)
+        # clean=True: denoise the voice note first, so the clone copies less hiss (and, in tests, said ج as j, not g)
+        af = "highpass=f=70,lowpass=f=10000,silenceremove=start_periods=1:start_threshold=-45dB,loudnorm=I=-18"
+        if clean:
+            af = "afftdn=nr=20:nf=-35,highpass=f=80,lowpass=f=9000,silenceremove=start_periods=1:start_threshold=-45dB,loudnorm=I=-18"
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-ar", "24000", "-ac", "1",
-                        "-af", "highpass=f=70,lowpass=f=10000,silenceremove=start_periods=1:start_threshold=-45dB,loudnorm=I=-18",
-                        "-t", "20", wav], check=True)
-        _refs[tone] = wav
-    return _refs[tone]
+                        "-af", af, "-t", "20", wav], check=True)
+        _refs[key] = wav
+    return _refs[key]
 
 
 _asr = None
@@ -60,31 +65,74 @@ def _score(wav_path, text):
     return difflib.SequenceMatcher(None, heard, _norm(text)).ratio()
 
 
-def synth_clone(text, out_wav, tone=2, tashkeel=True, takes=4, good=0.9):
+_ph = None
+
+
+def _phonemes(wav_path):
+    """IPA phonemes a phoneme recognizer hears (used to catch the Egyptian hard g for ج)."""
+    global _ph
+    import torch
+    import torchaudio as ta
+    if _ph is None:
+        from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
+        name = "facebook/wav2vec2-lv-60-espeak-cv-ft"
+        _ph = (Wav2Vec2Processor.from_pretrained(name), Wav2Vec2ForCTC.from_pretrained(name).eval())
+    proc, m = _ph
+    w, sr = ta.load(wav_path)
+    x = ta.functional.resample(w.mean(0), sr, 16000)
+    with torch.no_grad():
+        ids = m(proc(x.numpy(), sampling_rate=16000, return_tensors="pt").input_values).logits.argmax(-1)
+    return proc.batch_decode(ids)[0]
+
+
+def _jeem_ok(wav_path, text):
+    """True when a clause with ج is not said with a hard g (Egyptian). Clauses without ج always pass."""
+    if "ج" not in text:
+        return True
+    try:
+        ph = _phonemes(wav_path).split()
+    except Exception as e:      # recognizer unavailable: don't block the video
+        print("jeem check skipped:", repr(e)[:120], flush=True)
+        return True
+    if "ق" not in text and "ɡ" in ph:
+        return False
+    return any(p in ("dʒ", "ʒ", "ʃ", "d͡ʒ") for p in ph)
+
+
+def synth_clone(text, out_wav, tone=2, tashkeel=True, takes=4, good=0.9, clean_ref=False, jeem_check=False):
     """Generate each clause up to `takes` times and keep the one Whisper hears most like the text
-    (this filters out glitchy/garbled takes)."""
+    (this filters out glitchy/garbled takes). With jeem_check, a take that says ج as a hard g loses."""
     import torch
     import torchaudio as ta
     model = _load()
-    ref = _ref(tone)
+    ref = _ref(tone, clean_ref)
     if not tashkeel:
         text = strip_tashkeel(text)
     gap = torch.zeros(1, int(model.sr * 0.3))
     parts = []
+    seeds = (7, 11, 13, 17, 19, 23, 29, 31)
     for c in clauses(text):
         best, best_s = None, -1.0
-        for k, seed in enumerate((7, 11, 13, 17, 19, 23)[:takes]):
+        check = jeem_check and "ج" in c
+        n = len(seeds) if check else takes
+        for k, seed in enumerate(seeds[:n]):
             torch.manual_seed(seed)
-            w = model.generate(c, language_id="ar", audio_prompt_path=ref,
+            # last resort for a stubborn g: spell a mid-word ج as "دْج" (heard as dj in tests)
+            say = c
+            if check and k >= 6:
+                say = re.sub(r"(?<=[\u0621-\u064A\u064B-\u0652])ج", "دْج", c)
+            w = model.generate(say, language_id="ar", audio_prompt_path=ref,
                                exaggeration=0.4, cfg_weight=0.5, temperature=0.6).cpu()
             tmp = f"/tmp/take_{tone}.wav"
             ta.save(tmp, w, model.sr)
             sc = _score(tmp, c)
-            if sc > best_s:
-                best, best_s = w, sc
-            if sc >= good:
+            ok = _jeem_ok(tmp, c) if check else True
+            total = sc + (0.0 if ok else -0.5)
+            if total > best_s:
+                best, best_s = w, total
+            if sc >= good and ok:
                 break
-        print(f"clause score {best_s:.2f}: {c[:30]}", flush=True)
+        print(f"clause score {best_s:.2f}{' (jeem checked)' if check else ''}: {c[:30]}", flush=True)
         parts += [best, gap]
     ta.save(out_wav, torch.cat(parts, dim=1), model.sr)
 

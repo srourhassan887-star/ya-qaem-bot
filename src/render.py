@@ -158,7 +158,7 @@ def draw_slide(bg, text, font_path, channel, series, kind="body", footer=None):
 
 def polish_filter(deepen=0.94, bass_db=5, echo=0.10, clean=False):
     """Deeper, warmer voice with a light echo. deepen<1 lowers pitch (speed is restored)."""
-    parts = ["highpass=f=80", "adeclick", "afftdn=nr=18:nf=-30", "agate=threshold=0.012:range=0.15:attack=3:release=150"] if clean else []
+    parts = ["highpass=f=80", "adeclick", "afftdn=nr=22:nf=-35", "lowpass=f=10000", "agate=threshold=0.012:range=0.15:attack=3:release=150"] if clean else []
     if deepen and deepen != 1:
         parts.append(f"aresample=44100,asetrate=44100*{deepen},aresample=44100,atempo={1/deepen:.4f}")
     parts += [
@@ -408,7 +408,8 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
                     synth_omni(say, raw, c.get("tone", 2))
                 else:
                     from clone_tts import synth_clone
-                    synth_clone(say, raw, c.get("tone", 2), c.get("tashkeel", True))
+                    synth_clone(say, raw, c.get("tone", 2), c.get("tashkeel", True),
+                                clean_ref=c.get("clean_ref", False), jeem_check=c.get("jeem_check", False))
                 polish(raw, mp3, 1.0, c.get("bass_db", 2), echo, clean=True)
             elif cfg.get("polish", True):
                 asyncio.run(synth(say, voice, raw, rate, pitch))

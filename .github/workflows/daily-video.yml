@@ -27,7 +27,8 @@ jobs:
             pip install omnivoice faster-whisper
           elif grep -q '"engine": "clone"' content/topics.json; then
             pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-            pip install chatterbox-tts faster-whisper
+            pip install chatterbox-tts faster-whisper phonemizer
+            sudo apt-get install -y espeak-ng
           fi
       - run: python src/daily.py
         env:
