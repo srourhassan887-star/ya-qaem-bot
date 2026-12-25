@@ -378,7 +378,11 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
     prefetched = {}
     if cfg.get("engine") == "kaggle" and not silent:
         from kaggle_run import generate as kaggle_generate
-        prefetched = kaggle_generate([(i, t) for i, t in enumerate(spoken) if i not in muted], cfg.get("clone", {}).get("tone", 2), workdir, cfg.get("kaggle_model", "omnivoice"))
+        # the voice's tone follows the occasion (his rule): topic "mood" = sad | joyful | calm
+        moods = cfg.get("moods", {})
+        style = moods.get(topic.get("mood", cfg.get("mood", "calm")))
+        prefetched = kaggle_generate([(i, t) for i, t in enumerate(spoken) if i not in muted], cfg.get("clone", {}).get("tone", 2), workdir,
+                                     cfg.get("kaggle_model", "omnivoice"), style)
     clips = []
     for i, ((text, kind, footer), say) in enumerate(zip(slides, spoken)):
         png = os.path.join(workdir, f"s{i}.png")
@@ -399,7 +403,7 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
                 c = cfg.get("clone", {})
                 raw = prefetched[i]
                 # chatterbox: skip the gate/denoise chain (it makes warbling artifacts); the kernel already trims clips
-                polish(raw, mp3, 1.0, c.get("bass_db", 2), echo, clean=cfg.get("kaggle_model") != "chatterbox")
+                polish(raw, mp3, 1.0, c.get("bass_db", 2), echo, clean=cfg.get("kaggle_model") not in ("chatterbox", "voxcpm"))
             elif cfg.get("engine") in ("clone", "omnivoice"):
                 c = cfg.get("clone", {})
                 raw = mp3 + ".raw.wav"

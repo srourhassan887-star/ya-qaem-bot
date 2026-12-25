@@ -13,7 +13,7 @@ from telegram_api import download  # noqa: E402
 HERE = os.path.dirname(__file__)
 
 
-def generate(items, tone, workdir, model="omnivoice"):
+def generate(items, tone, workdir, model="omnivoice", style=None):
     """items: list of (index, spoken_text). Returns {index: wav_path}."""
     user = os.environ["KAGGLE_USERNAME"]
     slug = "ya-qaem-tts"
@@ -22,13 +22,14 @@ def generate(items, tone, workdir, model="omnivoice"):
     download(voices[tone - 1]["file_id"], ref)
     small = os.path.join(workdir, "ref_small.ogg")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", ref, "-t", "20", "-ac", "1", "-ar", "24000",
-                    "-c:a", "libopus", "-b:a", "32k", small], check=True)
+                    "-c:a", "libopus", "-b:a", "48k" if model == "voxcpm" else "32k", small], check=True)
     ref = small
-    job = {"items": [{"i": i, "text": t} for i, t in items]}
-    tpl = open(os.path.join(HERE, "kaggle_cb_template.py" if model == "chatterbox" else "kaggle_kernel_template.py"), encoding="utf-8").read()
+    job = {"items": [{"i": i, "text": t} for i, t in items], "style": style}
+    name = {"chatterbox": "kaggle_cb_template.py", "voxcpm": "kaggle_voxcpm_template.py"}.get(model, "kaggle_kernel_template.py")
+    tpl = open(os.path.join(HERE, name), encoding="utf-8").read()
     tpl = tpl.replace("__JOB_B64__", base64.b64encode(json.dumps(job, ensure_ascii=False).encode()).decode())
     tpl = tpl.replace("__REF_B64__", base64.b64encode(open(ref, "rb").read()).decode())
-    out = run_kernel(slug, tpl, workdir)
+    out = run_kernel("ya-qaem-voxcpm" if model == "voxcpm" else slug, tpl, workdir)
     return {i: os.path.join(out, f"slide_{i}.wav") for i, _ in items}
 
 
