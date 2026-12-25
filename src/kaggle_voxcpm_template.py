@@ -27,7 +27,20 @@ def norm(t):
     t = re.sub(r"[^\u0621-\u064A\s]", " ", strip(t))
     t = t.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").replace("ى", "ي").replace("ة", "ه").replace("ء", "")
     return re.sub(r"\s+", " ", t).strip()
-def clauses(t): return [c.strip() for c in re.split(r"(?<=[.:،؟!])\s+", t) if c.strip()]
+def clauses(t):
+    """Split at punctuation, but keep a short piece (like "فقال:" or "مولاي،") joined to the next one:
+    alone, the model garbles one or two words."""
+    out, buf = [], ""
+    for c in [c.strip() for c in re.split(r"(?<=[.:،؟!])\s+", t) if c.strip()]:
+        buf = (buf + " " + c).strip()
+        if len(buf.split()) >= 4:
+            out.append(buf); buf = ""
+    if buf:
+        if out and len(buf.split()) < 3:
+            out[-1] += " " + buf
+        else:
+            out.append(buf)
+    return out
 
 
 def trim(x):
@@ -65,7 +78,7 @@ for it in JOB["items"]:
         best, bs, bh = None, -9, ""
         letters = max(len(re.sub(r"\s", "", strip(c))), 3)
         expect = max(1.0, letters * 0.11 + 0.6)       # mournful pace is slow; much longer than this = stray sounds
-        for seed in (7, 11, 23, 41):
+        for seed in (7, 11, 23, 41, 59, 73):
             torch.manual_seed(seed)
             w = model.generate(text=(f"({STYLE})" if STYLE else "") + c, reference_wav_path="/tmp/ref.wav",
                                cfg_value=2.0, inference_timesteps=10)
@@ -78,7 +91,7 @@ for it in JOB["items"]:
                 sc -= 0.3
             if sc > bs:
                 best, bs, bh = x, sc, heard
-            if sc >= 0.93:
+            if sc >= 0.95:
                 break
         print(f"clause {bs:.2f}: {c[:30]} | heard: {bh[:40]}", flush=True)
         LOG.append({"text": c, "score": round(bs, 3), "heard": bh, "sec": round(len(best) / SR, 2)})
