@@ -1,0 +1,39 @@
+name: jeem-test
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [clone, omnivoice]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
+      - run: pip install -r requirements.txt
+      - name: Install engine
+        run: |
+          if [ "${{ matrix.engine }}" = "omnivoice" ]; then
+            pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+            pip install omnivoice faster-whisper
+          else
+            pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+            pip install chatterbox-tts faster-whisper
+          fi
+          pip install phonemizer
+      - run: python src/jeem_test.py ${{ matrix.engine }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      - run: python src/jeem_listen.py
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jeem-${{ matrix.engine }}
+          path: /tmp/jt
