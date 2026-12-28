@@ -295,6 +295,9 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
     if topic.get("font") == "ruqaa":
         for cand in glob.glob(os.path.join(os.path.dirname(__file__), "..", "fonts", "ArefRuqaa-Bold.ttf")):
             font_path = cand
+    if topic.get("style", cfg.get("style")) == "short" and not silent:   # short, retention-first format (see short.py)
+        import short
+        return short.build_short(topic, cfg, out_path, workdir, font_path, polish_filter)
     bg = background()
     assets = os.path.join(os.path.dirname(__file__), "..", "assets")
     door_src = os.path.join(assets, "door_src.mp4")
