@@ -567,7 +567,7 @@
     },
     {
       "id": "ghadir-003",
-      "status": "draft",
+      "status": "pending",
       "title": "أدلة أحقية الإمام علي بالخلافة (3): آية إكمال الدين",
       "short_label": "أدلة أحقية الإمام علي (3): آية إكمال الدين",
       "segments": [
@@ -590,11 +590,12 @@
         "seed": 1803,
         "prompt": "cinematic wide landscape photograph of an open desert crossroads at golden hour, a few tall date palms and acacia trees beside a small natural pond, soft sand dunes, a perfectly complete ring of radiant golden light glowing in the sky above the horizon like a full halo, heavenly beams of white and gold light, glowing dust particles, majestic, spiritual and solemn, warm gold and deep emerald colors, dark cinematic vignette, ultra detailed, untouched wilderness, no buildings, no people, no faces, no text, large dark empty space in the center of the frame"
       },
-      "note": "راجع قبل الموافقة: (1) الشكل القصير: بيبلّش مباشرة بنزول الآية يوم الغدير، النص كلمة كلمة مع الصوت، شرح بجملتين، وسؤال بالآخر. (2) الآية مكتوبة عالشاشة بلا صوت 13 ثانية لتحط صوت القارئ عليها. (3) الشرح مختصر من «وجه الاستدلال» بملفك، ونسبت نزولها يوم الغدير لروايات أهل البيت ومصادر من أهل السنة متل ما بالملف. ملفك نفسه بيذكر إنو جمهور مفسري أهل السنة بيقولوا نزلت يوم عرفة، وتفسير ابن كثير منهم، فما حطيته بالمصادر لأنه ما بيدعم الغدير. (4) أرقام الصفحات منقولة من ملفك وما تحققت منها؛ تاريخ بغداد ج8 ص290 وشواهد التنزيل والدر المنثور هني الأشهر بهالموضوع. (5) خلفية جديدة: مفترق بالصحرا مع نخل وغدير وحلقة نور كاملة بالسما، بلا أبنية ولا أشخاص.",
+      "note": "راجع قبل الموافقة: (1) الشكل القصير: بيبلّش مباشرة بنزول الآية يوم الغدير، النص كلمة كلمة مع الصوت، شرح بجملتين، وسؤال بالآخر. (2) الآية مكتوبة عالشاشة بلا صوت 13 ثانية لتحط صوت القارئ عليها. (3) الشرح مختصر من «وجه الاستدلال» بملفك، ونسبت نزولها يوم الغدير لروايات أهل البيت ومصادر من أهل السنة متل ما بالملف. ملفك نفسه بيذكر إنو جمهور مفسري أهل السنة بيقولوا نزلت يوم عرفة، وتفسير ابن كثير منهم، فما حطيته بالمصادر لأنه ما بيدعم الغدير. (4) أرقام الصفحات منقولة من ملفك وما تحققت منها؛ تاريخ بغداد ج8 ص290 وشواهد التنزيل والدر المنثور هني الأشهر بهالموضوع. (5) الخلفية: نفس صورة الحلقة 2 (غدير بين النخل) لأنو Kaggle علق أكتر من نص ساعة عالخلفية الجديدة؛ إذا بدك صورة جديدة بعملها وبعيد الفيديو.",
       "series": "أدلة أحقية الإمام علي بالخلافة",
       "style": "short",
       "mood": "uplifting",
-      "font": "amiri"
+      "font": "amiri",
+      "bg_from": "ghadir-002"
     }
   ],
   "basmala": true,
