@@ -246,7 +246,11 @@ def render(topic, cfg, font_path, bg_path, seg_wavs, chunk_log, out_path, workdi
     # word timings per segment
     log = list(chunk_log or [])
     per_seg = []
+    muted = set(topic.get("unvoiced", []))
     for k, sp in enumerate(spoken):
+        if k in muted:                          # Quran verse: on screen whole, no voice (he adds a reciter himself)
+            per_seg.append([starts[k]] * len(segs[k].split()))
+            continue
         n = len(_clauses(sp))
         secs = [x["sec"] for x in log[:n]] if len(log) >= n else None
         log = log[n:]
@@ -277,7 +281,7 @@ def render(topic, cfg, font_path, bg_path, seg_wavs, chunk_log, out_path, workdi
         if source and k < last:
             _label(frame, source, f_small, H - 330, DIM_GOLD)
         _label(frame, channel, f_small, H - 230, DIM_GOLD)
-        layouts[k].draw(frame, t, per_seg[k], now_color=GOLD, done_color=GOLD if k == last else CREAM)
+        layouts[k].draw(frame, t, per_seg[k], now_color=GOLD, done_color=GOLD if (k == last or k in muted) else CREAM)
         proc.stdin.write(frame.convert("RGB").tobytes())
     proc.stdin.close()
     proc.wait()
@@ -294,9 +298,16 @@ def build_short(topic, cfg, out_path, workdir, font_path, polish_filter):
     c = cfg.get("clone", {})
     spoken = [to_spoken(x, cfg.get("isnad_plain", False), c.get("honorific", "plain"), cfg.get("allah_plain", False)) for x in topic["segments"]]
     style = cfg.get("moods", {}).get(topic.get("mood", cfg.get("mood", "calm")))
-    wavs = generate(list(enumerate(spoken)), c.get("tone", 2), workdir, cfg.get("kaggle_model", "voxcpm"), style)
+    muted = set(topic.get("unvoiced", []))
+    wavs = generate([(i, x) for i, x in enumerate(spoken) if i not in muted], c.get("tone", 2), workdir,
+                    cfg.get("kaggle_model", "voxcpm"), style)
+    for i in muted:                              # silent gap of the asked length for the reciter's voice
+        q = os.path.join(workdir, f"muted_{i}.wav")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
+                        "-t", f"{float(topic.get('unvoiced_seconds', 12)) / len(muted):.2f}", q], check=True)
+        wavs[i] = q
     log = None
-    cj = os.path.join(os.path.dirname(wavs[0]), "chunks.json")
+    cj = os.path.join(os.path.dirname(next(wavs[i] for i in range(len(spoken)) if i not in muted)), "chunks.json")
     if os.path.exists(cj):
         log = json.load(open(cj, encoding="utf-8"))
     root = os.path.join(os.path.dirname(__file__), "..")
