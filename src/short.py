@@ -328,6 +328,10 @@ def build_short(topic, cfg, out_path, workdir, font_path, polish_filter):
     spoken = [say_replace(x, topic) for x in spoken]
     style = cfg.get("moods", {}).get(topic.get("mood", cfg.get("mood", "calm")))
     muted = set(topic.get("unvoiced", []))
+    # Quran verses (topic "verse": segment numbers) are read by the voice in a calm, reverent tone (his rule since
+    # 30/12: no silent gap for a reciter any more, so the video stays short)
+    vstyle = cfg.get("moods", {}).get("verse")
+    item_styles = {i: vstyle for i in topic.get("verse", []) if vstyle}
     root = os.path.join(os.path.dirname(__file__), "..")
     log = None
     if topic.get("voice_dir"):                   # a voice-over kept in the repo (keep-voice): same voice, no Kaggle
@@ -339,7 +343,8 @@ def build_short(topic, cfg, out_path, workdir, font_path, polish_filter):
         new_log = []
         wavs = dict(kept)
         if todo:                                 # only the segments that have no kept voice go to Kaggle
-            got = generate([(i, spoken[i]) for i in todo], c.get("tone", 2), workdir, cfg.get("kaggle_model", "voxcpm"), style)
+            got = generate([(i, spoken[i]) for i in todo], c.get("tone", 2), workdir, cfg.get("kaggle_model", "voxcpm"), style,
+                           item_styles)
             wavs.update(got)
             new_log = json.load(open(os.path.join(os.path.dirname(got[todo[0]]), "chunks.json"), encoding="utf-8"))
         log, ki, ni = [], 0, 0                   # the clause log, in segment order, from both sources
@@ -353,7 +358,7 @@ def build_short(topic, cfg, out_path, workdir, font_path, polish_filter):
                 log += new_log[ni:ni + n]; ni += n
     else:
         wavs = generate([(i, x) for i, x in enumerate(spoken) if i not in muted], c.get("tone", 2), workdir,
-                        cfg.get("kaggle_model", "voxcpm"), style)
+                        cfg.get("kaggle_model", "voxcpm"), style, item_styles)
     for i in muted:                              # silent gap of the asked length for the reciter's voice
         q = os.path.join(workdir, f"muted_{i}.wav")
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",

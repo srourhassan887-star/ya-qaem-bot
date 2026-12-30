@@ -13,8 +13,9 @@ from telegram_api import download  # noqa: E402
 HERE = os.path.dirname(__file__)
 
 
-def generate(items, tone, workdir, model="omnivoice", style=None):
-    """items: list of (index, spoken_text). Returns {index: wav_path}."""
+def generate(items, tone, workdir, model="omnivoice", style=None, item_styles=None):
+    """items: list of (index, spoken_text). item_styles: {index: style} for segments read in another tone
+    (a Quran verse). Returns {index: wav_path}."""
     user = os.environ["KAGGLE_USERNAME"]
     slug = "ya-qaem-tts"
     voices = json.load(open(os.path.join(HERE, "..", "content", "voice_ref.json")))["voices"]
@@ -24,7 +25,9 @@ def generate(items, tone, workdir, model="omnivoice", style=None):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", ref, "-t", "20", "-ac", "1", "-ar", "24000",
                     "-c:a", "libopus", "-b:a", "48k" if model == "voxcpm" else "32k", small], check=True)
     ref = small
-    job = {"items": [{"i": i, "text": t} for i, t in items], "style": style}
+    item_styles = item_styles or {}
+    job = {"items": [dict({"i": i, "text": t}, **({"style": item_styles[i]} if i in item_styles else {})) for i, t in items],
+           "style": style}
     name = {"chatterbox": "kaggle_cb_template.py", "voxcpm": "kaggle_voxcpm_template.py"}.get(model, "kaggle_kernel_template.py")
     tpl = open(os.path.join(HERE, name), encoding="utf-8").read()
     tpl = tpl.replace("__JOB_B64__", base64.b64encode(json.dumps(job, ensure_ascii=False).encode()).decode())

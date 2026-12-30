@@ -74,13 +74,14 @@ os.makedirs("/kaggle/working", exist_ok=True)
 gap = np.zeros(int(SR * 0.28), dtype=np.float32)
 for it in JOB["items"]:
     parts = []
+    style_now = it.get("style") or STYLE        # a Quran verse has its own calm, reverent style
     for c in clauses(it["text"]):
         best, bs, bh = None, -9, ""
         letters = max(len(re.sub(r"\s", "", strip(c))), 3)
         expect = max(1.0, letters * 0.11 + 0.6)       # mournful pace is slow; much longer than this = stray sounds
         for seed in (7, 11, 23, 41, 59, 73):
             torch.manual_seed(seed)
-            w = model.generate(text=(f"({STYLE})" if STYLE else "") + c, reference_wav_path="/tmp/ref.wav",
+            w = model.generate(text=(f"({style_now})" if style_now else "") + c, reference_wav_path="/tmp/ref.wav",
                                cfg_value=2.0, inference_timesteps=10)
             x = trim(np.asarray(w, dtype=np.float32))
             try:
