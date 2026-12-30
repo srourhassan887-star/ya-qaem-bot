@@ -1,0 +1,37 @@
+name: keep-voice
+# Copy a finished voice-over (a voice-check artifact: slide_*.wav + chunks.json) into content/voice/<topic>/,
+# so the video can be rebuilt (new background etc.) with exactly the same voice, without Kaggle.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "voice-check run id"
+        required: true
+      topic:
+        description: "topic id"
+        required: true
+permissions:
+  contents: write
+  actions: read
+jobs:
+  keep:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: voice-check
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: /tmp/voice
+      - name: Commit
+        env:
+          TOPIC: ${{ inputs.topic }}
+        run: |
+          case "$TOPIC" in *[!a-z0-9-]*|"") echo "bad topic id"; exit 1;; esac
+          mkdir -p "content/voice/$TOPIC"
+          cp /tmp/voice/slide_*.wav /tmp/voice/chunks.json "content/voice/$TOPIC/"
+          ls -la "content/voice/$TOPIC"
+          git config user.name "bot"; git config user.email "bot@users.noreply.github.com"
+          git add "content/voice/$TOPIC"
+          git commit -m "voice kept for $TOPIC" && git pull --rebase && git push
