@@ -210,10 +210,11 @@ def _dur(p):
 
 def render(topic, cfg, font_path, bg_path, seg_wavs, chunk_log, out_path, workdir, polish_af):
     """seg_wavs: one wav per segment, in order. chunk_log: the kernel's per-clause log (list) or None."""
-    from render import to_spoken
+    from render import say_replace, to_spoken
     segs = list(topic["segments"])
     c = cfg.get("clone", {})
     spoken = [to_spoken(x, cfg.get("isnad_plain", False), c.get("honorific", "plain"), cfg.get("allah_plain", False)) for x in segs]
+    spoken = [say_replace(x, topic) for x in spoken]
     # audio: segments one after the other with a short pause
     durs = [_dur(p) for p in seg_wavs]
     starts, t = [], 0.12
@@ -293,10 +294,11 @@ def render(topic, cfg, font_path, bg_path, seg_wavs, chunk_log, out_path, workdi
 def build_short(topic, cfg, out_path, workdir, font_path, polish_filter):
     """Voice on Kaggle (VoxCPM, mood from the topic), then render."""
     from kaggle_run import generate
-    from render import to_spoken
+    from render import say_replace, to_spoken
     os.makedirs(workdir, exist_ok=True)
     c = cfg.get("clone", {})
     spoken = [to_spoken(x, cfg.get("isnad_plain", False), c.get("honorific", "plain"), cfg.get("allah_plain", False)) for x in topic["segments"]]
+    spoken = [say_replace(x, topic) for x in spoken]
     style = cfg.get("moods", {}).get(topic.get("mood", cfg.get("mood", "calm")))
     muted = set(topic.get("unvoiced", []))
     wavs = generate([(i, x) for i, x in enumerate(spoken) if i not in muted], c.get("tone", 2), workdir,

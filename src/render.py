@@ -252,6 +252,28 @@ def plain_isnad(text):
                   lambda m: m.group(1) + " " + re.sub(_TASH, "", m.group(2)), text)
 
 
+# words whose long "ā" is not written (هَؤُلَاءِ = hā'ulā'i): the voice reads them short ("hu'ula"), so in
+# speech only they get the alif written out. The screen keeps the normal spelling; the word count does not change.
+_HIDDEN_ALIF = ["هؤلاء", "هذا", "هذه", "ذلك", "لكن"]
+
+
+def hidden_alif(text):
+    import re
+    for plain in _HIDDEN_ALIF:
+        rest = (_TASH + "*").join(re.escape(ch) for ch in plain[1:]) + _TASH + "*"
+        text = re.sub(r"(?<![\u0621-\u064A])((?:[وفب]" + _TASH + "*)?)" + plain[0] + _TASH + "*(" + rest + r")(?![\u0621-\u064A])",
+                      lambda m, f=plain[0]: m.group(1) + f + "\u064eا" + m.group(2), text)
+    return text
+
+
+def say_replace(text, topic):
+    """Topic field "say_replace": [[from, to], ...], applied to the spoken text only (e.g. drop a comma so a
+    short clause is read together with the next one). Keep the number of words the same."""
+    for a, b in topic.get("say_replace", []):
+        text = text.replace(a, b)
+    return text
+
+
 def to_spoken(text, isnad_plain=False, honorific="plain", allah_plain=False):
     """What the voice reads: symbols expanded, honorific phrases without diacritics, emoji removed."""
     import re
@@ -267,6 +289,7 @@ def to_spoken(text, isnad_plain=False, honorific="plain", allah_plain=False):
     text = _phrase_regex("صلى الله عليه وآله").sub(_add_wasallam, text)
     for rx, plain in _PLAIN_RX:
         text = rx.sub(plain if honorific == "plain" else _CANON.get(plain, plain), text)
+    text = hidden_alif(text)
     if allah_plain:   # the word "الله" is read without diacritics
         text = re.sub("ا" + _TASH + "*ل" + _TASH + "*ل" + _TASH + "*ه" + _TASH + "*", "الله", text)
     return plain_isnad(text) if isnad_plain else text
@@ -370,6 +393,7 @@ def build_video(topic, cfg, out_path, workdir, silent=False):
         slides.insert(len(slides) - 1, (sal, "title", None))
         echos.append(cfg.get("salawat_echo", 0.4))
     spoken = [to_spoken(x, cfg.get('isnad_plain', False), cfg.get('clone', {}).get('honorific', 'tashkeel') if cfg.get('engine') in ('clone', 'omnivoice', 'kaggle') else 'plain', cfg.get('allah_plain', False)) for x in texts] + ["الْمَصَادِرُ فِي أَسْفَلِ الشَّاشَةِ."]
+    spoken = [say_replace(x, topic) for x in spoken]
     import re as _re
     # the voice clips "اللهم صلِّ" to "صل": ask for the full "صَلِّي" sound in speech only (the screen keeps the normal spelling)
     spoken = [_re.sub("(اللَّهُمَّ\\s+)صَل[\u0650\u0651]{2}(?=\\s)", "\\1صَلِّي", x) for x in spoken]
