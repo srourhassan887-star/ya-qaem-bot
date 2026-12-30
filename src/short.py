@@ -81,8 +81,20 @@ def _ease(x):
 class Background:
     """A photo that is always moving: a new framing (zoom / pan) every few seconds, with a quick zoom punch at each change."""
 
-    def __init__(self, path, total, every=3.2, seed=5):
+    def __init__(self, path, total, every=3.2, seed=5, motion="lively"):
         im = Image.open(path).convert("RGB") if path and os.path.exists(path) else _fallback()
+        self.motion, self.total = motion, max(total, 1.0)
+        if motion == "calm":       # a framed design (arch, border): keep all of it on screen, only a slow breath of zoom
+            s = max(W / im.width, H / im.height) * 1.06
+            self.big = im.resize((int(im.width * s), int(im.height * s)), Image.LANCZOS)
+            self.bw, self.bh = self.big.size
+            yy = np.arange(H, dtype=np.float32)[:, None]
+            sh = np.zeros((H, W), np.float32)
+            sh[:] = 0.62 + 0.38 * np.clip(np.abs(yy - H * 0.5) / (H * 0.5), 0, 1)
+            self.shade = sh[..., None]
+            yy2, xx2 = np.mgrid[0:H, 0:W].astype(np.float32)
+            self.diag = (xx2 * 0.5 + yy2 * 0.866)              # a soft light runs slowly over the gold lines
+            return
         s = max(W * 1.45 / im.width, H * 1.45 / im.height)
         self.big = im.resize((int(im.width * s), int(im.height * s)), Image.LANCZOS)
         self.bw, self.bh = self.big.size
@@ -101,6 +113,21 @@ class Background:
         self.shade = sh[..., None]
 
     def frame(self, t):
+        if self.motion == "calm":
+            q = 0.5 - 0.5 * np.cos(np.pi * min(t / self.total, 1.0))     # eased, start to end of the video
+            z = 1.0 + 0.035 * q                                          # from the whole picture, slowly a little closer
+            cw, ch = self.bw / 1.06 / z, self.bh / 1.06 / z
+            x0, y0 = (self.bw - cw) / 2, (self.bh - ch) / 2
+            crop = self.big.resize((W, H), Image.BILINEAR, box=(x0, y0, x0 + cw, y0 + ch))
+            arr = np.asarray(crop, np.float32)
+            period = 7.0
+            pos = ((t % period) / period) * (self.diag.max() + 900) - 450
+            band = np.exp(-((self.diag - pos) / 160.0) ** 2)
+            lum = arr.mean(axis=2)
+            gold = np.clip((lum - 45) / 90, 0, 1)            # only the lines catch the light, not the dark ground
+            arr = arr * (1 + (0.9 * band * gold)[..., None])
+            arr = arr * self.shade
+            return Image.fromarray(arr.clip(0, 255).astype(np.uint8))
         k = min(int(t / self.every), len(self.moves) - 1)
         q = (t - k * self.every) / self.every
         z0, z1, ax, ay, bx, by = self.moves[k]
@@ -264,7 +291,7 @@ def render(topic, cfg, font_path, bg_path, seg_wavs, chunk_log, out_path, workdi
     for k, s in enumerate(segs):
         big = k == 0 or k == last              # the narration and the closing question are large
         layouts.append(Words(s, font_path, 92 if big else 74, W - 170, H * 0.50, 6 if big else 7))
-    bg = Background(bg_path, total)
+    bg = Background(bg_path, total, motion=topic.get("bg_motion", "lively"))
     label = topic.get("short_label") or topic.get("title", "")
     source = topic.get("short_source") or (topic.get("sources") or [""])[0]
     channel = cfg.get("channel", "")
@@ -301,8 +328,16 @@ def build_short(topic, cfg, out_path, workdir, font_path, polish_filter):
     spoken = [say_replace(x, topic) for x in spoken]
     style = cfg.get("moods", {}).get(topic.get("mood", cfg.get("mood", "calm")))
     muted = set(topic.get("unvoiced", []))
-    wavs = generate([(i, x) for i, x in enumerate(spoken) if i not in muted], c.get("tone", 2), workdir,
-                    cfg.get("kaggle_model", "voxcpm"), style)
+    root = os.path.join(os.path.dirname(__file__), "..")
+    if topic.get("voice_dir"):                   # a voice-over kept in the repo (keep-voice): same voice, no Kaggle
+        vd = os.path.join(root, topic["voice_dir"])
+        wavs = {i: os.path.join(vd, f"slide_{i}.wav") for i in range(len(spoken)) if i not in muted}
+        missing = [p for p in wavs.values() if not os.path.exists(p)]
+        if missing:
+            raise FileNotFoundError("kept voice is missing: " + ", ".join(missing))
+    else:
+        wavs = generate([(i, x) for i, x in enumerate(spoken) if i not in muted], c.get("tone", 2), workdir,
+                        cfg.get("kaggle_model", "voxcpm"), style)
     for i in muted:                              # silent gap of the asked length for the reciter's voice
         q = os.path.join(workdir, f"muted_{i}.wav")
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
@@ -312,7 +347,6 @@ def build_short(topic, cfg, out_path, workdir, font_path, polish_filter):
     cj = os.path.join(os.path.dirname(next(wavs[i] for i in range(len(spoken)) if i not in muted)), "chunks.json")
     if os.path.exists(cj):
         log = json.load(open(cj, encoding="utf-8"))
-    root = os.path.join(os.path.dirname(__file__), "..")
     bg_path = os.path.join(root, "content", "bg", f"{topic.get('bg_from', topic['id'])}.png")
     af = polish_filter(1.0, c.get("bass_db", 2), cfg.get("audio", {}).get("echo", 0.08), False)
     return render(topic, cfg, font_path, bg_path, [wavs[i] for i in range(len(spoken))], log, out_path, workdir, af)
