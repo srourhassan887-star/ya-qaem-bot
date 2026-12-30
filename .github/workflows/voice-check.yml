@@ -1,0 +1,32 @@
+name: voice-check
+# Test only: fetch the last VoxCPM voice-over from Kaggle and transcribe it word by word with a larger Whisper,
+# to find mispronounced words. Sends nothing.
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install "kaggle==1.7.4.5" six faster-whisper
+      - name: Fetch kernel output
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          if [ -z "$KAGGLE_KEY" ]; then export KAGGLE_KEY="$KAGGLE_API_TOKEN"; fi
+          case "$KAGGLE_API_TOKEN" in KGAT_*) ;; *) unset KAGGLE_API_TOKEN;; esac
+          mkdir -p /tmp/vc && kaggle kernels output "$KAGGLE_USERNAME/ya-qaem-voxcpm" -p /tmp/vc
+          ls -la /tmp/vc
+      - run: python src/voice_check.py /tmp/vc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: voice-check
+          path: /tmp/vc
