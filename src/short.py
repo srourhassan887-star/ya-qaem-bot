@@ -329,12 +329,28 @@ def build_short(topic, cfg, out_path, workdir, font_path, polish_filter):
     style = cfg.get("moods", {}).get(topic.get("mood", cfg.get("mood", "calm")))
     muted = set(topic.get("unvoiced", []))
     root = os.path.join(os.path.dirname(__file__), "..")
+    log = None
     if topic.get("voice_dir"):                   # a voice-over kept in the repo (keep-voice): same voice, no Kaggle
         vd = os.path.join(root, topic["voice_dir"])
-        wavs = {i: os.path.join(vd, f"slide_{i}.wav") for i in range(len(spoken)) if i not in muted}
-        missing = [p for p in wavs.values() if not os.path.exists(p)]
-        if missing:
-            raise FileNotFoundError("kept voice is missing: " + ", ".join(missing))
+        kept = {i: os.path.join(vd, f"slide_{i}.wav") for i in range(len(spoken)) if i not in muted}
+        kept = {i: p for i, p in kept.items() if os.path.exists(p)}
+        kept_log = json.load(open(os.path.join(vd, "chunks.json"), encoding="utf-8"))
+        todo = [i for i in range(len(spoken)) if i not in muted and i not in kept]
+        new_log = []
+        wavs = dict(kept)
+        if todo:                                 # only the segments that have no kept voice go to Kaggle
+            got = generate([(i, spoken[i]) for i in todo], c.get("tone", 2), workdir, cfg.get("kaggle_model", "voxcpm"), style)
+            wavs.update(got)
+            new_log = json.load(open(os.path.join(os.path.dirname(got[todo[0]]), "chunks.json"), encoding="utf-8"))
+        log, ki, ni = [], 0, 0                   # the clause log, in segment order, from both sources
+        for i in range(len(spoken)):
+            if i in muted:
+                continue
+            n = len(_clauses(spoken[i]))
+            if i in kept:
+                log += kept_log[ki:ki + n]; ki += n
+            else:
+                log += new_log[ni:ni + n]; ni += n
     else:
         wavs = generate([(i, x) for i, x in enumerate(spoken) if i not in muted], c.get("tone", 2), workdir,
                         cfg.get("kaggle_model", "voxcpm"), style)
@@ -343,9 +359,8 @@ def build_short(topic, cfg, out_path, workdir, font_path, polish_filter):
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
                         "-t", f"{float(topic.get('unvoiced_seconds', 12)) / len(muted):.2f}", q], check=True)
         wavs[i] = q
-    log = None
     cj = os.path.join(os.path.dirname(next(wavs[i] for i in range(len(spoken)) if i not in muted)), "chunks.json")
-    if os.path.exists(cj):
+    if log is None and os.path.exists(cj):
         log = json.load(open(cj, encoding="utf-8"))
     bg_path = os.path.join(root, "content", "bg", f"{topic.get('bg_from', topic['id'])}.png")
     af = polish_filter(1.0, c.get("bass_db", 2), cfg.get("audio", {}).get("echo", 0.08), False)
