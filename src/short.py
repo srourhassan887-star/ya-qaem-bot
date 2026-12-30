@@ -332,6 +332,9 @@ def build_short(topic, cfg, out_path, workdir, font_path, polish_filter):
     # 30/12: no silent gap for a reciter any more, so the video stays short)
     vstyle = cfg.get("moods", {}).get("verse")
     item_styles = {i: vstyle for i in topic.get("verse", []) if vstyle}
+    for k, m in topic.get("seg_mood", {}).items():       # one segment in another tone, e.g. {"3": "calm"}
+        if cfg.get("moods", {}).get(m):
+            item_styles[int(k)] = cfg["moods"][m]
     root = os.path.join(os.path.dirname(__file__), "..")
     log = None
     if topic.get("voice_dir"):                   # a voice-over kept in the repo (keep-voice): same voice, no Kaggle
@@ -339,6 +342,8 @@ def build_short(topic, cfg, out_path, workdir, font_path, polish_filter):
         kept = {i: os.path.join(vd, f"slide_{i}.wav") for i in range(len(spoken)) if i not in muted}
         kept = {i: p for i, p in kept.items() if os.path.exists(p)}
         kept_log = json.load(open(os.path.join(vd, "chunks.json"), encoding="utf-8"))
+        seg_logs = {i: json.load(open(os.path.join(vd, f"chunks_{i}.json"), encoding="utf-8"))
+                    for i in kept if os.path.exists(os.path.join(vd, f"chunks_{i}.json"))}
         todo = [i for i in range(len(spoken)) if i not in muted and i not in kept]
         new_log = []
         wavs = dict(kept)
@@ -352,7 +357,9 @@ def build_short(topic, cfg, out_path, workdir, font_path, polish_filter):
             if i in muted:
                 continue
             n = len(_clauses(spoken[i]))
-            if i in kept:
+            if i in seg_logs:                    # this segment's own clause log (a voice put together from several runs)
+                log += seg_logs[i][:n]
+            elif i in kept:
                 log += kept_log[ki:ki + n]; ki += n
             else:
                 log += new_log[ni:ni + n]; ni += n
