@@ -10,6 +10,10 @@ on:
       topic:
         description: "topic id"
         required: true
+      sub:
+        description: "optional subfolder (keeps an earlier voice in the topic folder untouched)"
+        required: false
+        default: ""
 permissions:
   contents: write
   actions: read
@@ -27,11 +31,14 @@ jobs:
       - name: Commit
         env:
           TOPIC: ${{ inputs.topic }}
+          SUB: ${{ inputs.sub }}
         run: |
           case "$TOPIC" in *[!a-z0-9-]*|"") echo "bad topic id"; exit 1;; esac
-          mkdir -p "content/voice/$TOPIC"
-          cp /tmp/voice/slide_*.wav /tmp/voice/chunks.json "content/voice/$TOPIC/"
-          ls -la "content/voice/$TOPIC"
+          case "$SUB" in *[!a-z0-9-]*) echo "bad subfolder"; exit 1;; esac
+          D="content/voice/$TOPIC${SUB:+/$SUB}"
+          mkdir -p "$D"
+          cp /tmp/voice/slide_*.wav /tmp/voice/chunks.json "$D/"
+          ls -la "$D"
           git config user.name "bot"; git config user.email "bot@users.noreply.github.com"
-          git add "content/voice/$TOPIC"
+          git add "$D"
           git commit -m "voice kept for $TOPIC" && git pull --rebase && git push
