@@ -733,8 +733,8 @@
       "bg_motion": "soft",
       "closing_question": false,
       "bg_ai": {
-        "seed": 3108,
-        "prompt": "cinematic night sky full of soft stars, a bright crescent moon glowing gently, far away on the low horizon the dark silhouette of a single mosque dome with a slender minaret, calm deep navy blue sky fading to soft glow near the horizon, peaceful and contemplative, smooth and clean, photorealistic, ultra detailed, no people, no faces, no text, no letters, no patterns, no ornaments, large dark empty space in the center of the frame"
+        "seed": 3121,
+        "prompt": "wide open night sky filling almost the whole frame, countless soft twinkling stars and a faint milky way, one single thin crescent moon high in the upper part of the sky, at the very bottom edge of the frame a small dark silhouette of one distant mosque dome far away on a flat horizon with a soft glow behind it, calm deep navy blue tones, peaceful and contemplative, smooth and clean, photorealistic, ultra detailed, only one moon, no clouds, no people, no faces, no text, no letters, no patterns, no ornaments, empty starry sky in the center of the frame"
       }
     }
   ],
