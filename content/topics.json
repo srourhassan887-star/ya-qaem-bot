@@ -699,7 +699,7 @@
       "verse": [
         0
       ],
-      "bg_motion": "calm",
+      "bg_motion": "soft",
       "closing_question": false,
       "say_replace": [
         [
@@ -730,7 +730,7 @@
       "style": "short",
       "mood": "calm",
       "font": "amiri",
-      "bg_motion": "calm",
+      "bg_motion": "soft",
       "closing_question": false,
       "bg_ai": {
         "seed": 3108,

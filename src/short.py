@@ -84,13 +84,17 @@ class Background:
     def __init__(self, path, total, every=3.2, seed=5, motion="lively"):
         im = Image.open(path).convert("RGB") if path and os.path.exists(path) else _fallback()
         self.motion, self.total = motion, max(total, 1.0)
+        self.glint = motion == "calm"
+        if motion == "soft":       # a photo (clouds, night sky): the same slow breath of zoom, no light over lines, darker middle
+            motion = self.motion = "calm"
         if motion == "calm":       # a framed design (arch, border): keep all of it on screen, only a slow breath of zoom
             s = max(W / im.width, H / im.height) * 1.06
             self.big = im.resize((int(im.width * s), int(im.height * s)), Image.LANCZOS)
             self.bw, self.bh = self.big.size
             yy = np.arange(H, dtype=np.float32)[:, None]
             sh = np.zeros((H, W), np.float32)
-            sh[:] = 0.62 + 0.38 * np.clip(np.abs(yy - H * 0.5) / (H * 0.5), 0, 1)
+            sh[:] = (0.62 + 0.38 * np.clip(np.abs(yy - H * 0.5) / (H * 0.5), 0, 1)) if self.glint else \
+                (0.40 + 0.35 * np.clip(np.abs(yy - H * 0.5) / (H * 0.5), 0, 1))
             self.shade = sh[..., None]
             yy2, xx2 = np.mgrid[0:H, 0:W].astype(np.float32)
             self.diag = (xx2 * 0.5 + yy2 * 0.866)              # a soft light runs slowly over the gold lines
@@ -125,7 +129,8 @@ class Background:
             band = np.exp(-((self.diag - pos) / 160.0) ** 2)
             lum = arr.mean(axis=2)
             gold = np.clip((lum - 45) / 90, 0, 1)            # only the lines catch the light, not the dark ground
-            arr = arr * (1 + (0.9 * band * gold)[..., None])
+            if self.glint:
+                arr = arr * (1 + (0.9 * band * gold)[..., None])
             arr = arr * self.shade
             return Image.fromarray(arr.clip(0, 255).astype(np.uint8))
         k = min(int(t / self.every), len(self.moves) - 1)
