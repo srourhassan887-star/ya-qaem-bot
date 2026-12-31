@@ -725,7 +725,7 @@
         "أصول الكافي، الشيخ الكليني، ج 1، ص 11 (كتاب العقل والجهل)"
       ],
       "short_source": "أصول الكافي، ج 1، ص 11",
-      "note": "راجع قبل الموافقة: (1) الرواية والشرح منقولين حرفياً من ملف «حكم وعلم أئمة أهل البيت» (الرواية الثالثة)، بدون أي زيادة، وشلت سؤال المتابعين بالآخر لأنه مش من الملف. تغيّر بس التشكيل وشيل الأقواس حوالين «عليه السلام». (2) المصدر متل ما بالملف: الكافي ج 1، ص 11، كتاب العقل والجهل؛ رقم الصفحة بيختلف حسب الطبعة. (3) النبرة هادية ووقورة. (4) الخلفية جديدة: سما ليل بنجوم وهلال، وقبة بعيدة ظلّ عالأفق، بلا رسمات ولا أشخاص ولا كتابة.\n\nنسخة تانية: الصوت انعمل من جديد بتقطيع أقصر للجمل ونعومة أكتر بأولها وآخرها (لتصليح التقطيع والتشويش).",
+      "note": "راجع قبل الموافقة: (1) الرواية والشرح منقولين حرفياً من ملف «حكم وعلم أئمة أهل البيت» (الرواية الثالثة)، بدون أي زيادة، وشلت سؤال المتابعين بالآخر لأنه مش من الملف. تغيّر بس التشكيل وشيل الأقواس حوالين «عليه السلام». (2) المصدر متل ما بالملف: الكافي ج 1، ص 11، كتاب العقل والجهل؛ رقم الصفحة بيختلف حسب الطبعة. (3) النبرة هادية ووقورة. (4) الخلفية جديدة: سما ليل مليانة نجوم ودرب التبانة، وجامع صغير بعيد مضوّي تحت عالأفق (ما طلع فيها قمر؛ المحاولات يلي فيها قمر كانت مزحومة أو طلع فيها قمرين)، بلا رسمات ولا أشخاص ولا كتابة.\n\nنسخة تانية: الصوت انعمل من جديد بتقطيع أقصر للجمل ونعومة أكتر بأولها وآخرها (لتصليح التقطيع والتشويش).",
       "series": "حكم وعلم أئمة أهل البيت",
       "style": "short",
       "mood": "calm",
@@ -733,7 +733,7 @@
       "bg_motion": "soft",
       "closing_question": false,
       "bg_ai": {
-        "seed": 3133,
+        "seed": 3121,
         "prompt": "tall vertical view of a clear night sky full of soft twinkling stars and a faint milky way, a bright glowing crescent moon clearly visible in the upper third of the sky, far below at the very bottom of the frame a calm distant horizon with low dark hills and one small softly lit mosque dome with two thin minarets far away, deep navy blue sky with a warm faint glow on the horizon, peaceful and contemplative, smooth and clean, photorealistic, ultra detailed, exactly one moon, no people, no faces, no text, no letters, no patterns, no ornaments, empty starry sky in the center of the frame"
       }
     }
