@@ -31,7 +31,7 @@ def clauses(t):
     """Split at punctuation, but keep a short piece (like "فقال:" or "مولاي،") joined to the next one:
     alone, the model garbles one or two words."""
     out, buf = [], ""
-    for c in [c.strip() for c in re.split(r"(?<=[.:،؟!])\s+", t) if c.strip()]:
+    for c in [c.strip() for c in re.split(r"(?<=[.:،؛؟!])\s+", t) if c.strip()]:
         buf = (buf + " " + c).strip()
         if len(buf.split()) >= 4:
             out.append(buf); buf = ""
@@ -40,7 +40,47 @@ def clauses(t):
             out[-1] += " " + buf
         else:
             out.append(buf)
-    return out
+    return [p for c in out for p in split_long(c)]
+
+
+MAX_WORDS = 13
+NOJOIN = {"صلى", "وآله", "وسلم", "الله", "عليه", "عليهم", "السلام", "تعالى", "بن", "ابن", "أبي", "ابي", "طالب"}
+NOPREV = {"صلى", "عليه", "عليهم", "رسول", "قال", "بن", "ابن", "أبي", "ابي", "الإمام", "الامام"}
+def split_long(c):
+    """A long clause (a whole verse, or a sentence with no comma) comes out with cuts and noise near its end:
+    split it into pieces of at most MAX_WORDS words, at a word that starts with و / ف / ثم when there is one."""
+    w = c.split()
+    if len(w) <= MAX_WORDS:
+        return [c]
+    n = -(-len(w) // MAX_WORDS)                  # pieces needed
+    size = len(w) / n
+    cuts, last = [], 0
+    def ok(j):                                   # never inside an honorific, a name or «رسول الله»
+        if not (last + 4 <= j <= len(w) - 4):
+            return False
+        here, prev = strip(w[j]).strip("«»،.:"), strip(w[j - 1]).strip("«»،.:")
+        return here not in NOJOIN and prev not in NOPREV
+    for k in range(1, n):
+        target = round(k * size)
+        best = None
+        for d in range(0, 5):                    # first a joining word (و / ف / ثم) near the even cut
+            for j in (target - d, target + d):
+                if ok(j) and re.match(r"^(و|ف|ثم)", strip(w[j])):
+                    best = j; break
+            if best is not None:
+                break
+        if best is None:                         # else the nearest allowed place
+            for d in range(0, 6):
+                for j in (target - d, target + d):
+                    if ok(j):
+                        best = j; break
+                if best is not None:
+                    break
+        if best is None:
+            continue
+        cuts.append(best); last = best
+    bounds = [0] + cuts + [len(w)]
+    return [" ".join(w[a:b]) for a, b in zip(bounds, bounds[1:]) if b > a]
 
 
 def trim(x):
@@ -49,11 +89,13 @@ def trim(x):
         return x
     win = int(0.02 * SR)
     e = np.convolve(env, np.ones(win) / win, mode="same")
-    idx = np.nonzero(e > 0.08 * e.max())[0]
-    a = max(idx[0] - int(0.03 * SR), 0)
-    b = min(idx[-1] + int(0.06 * SR), len(x))
+    idx = np.nonzero(e > 0.05 * e.max())[0]       # lower threshold: soft first/last sounds are kept, not clipped
+    a = max(idx[0] - int(0.06 * SR), 0)
+    b = min(idx[-1] + int(0.12 * SR), len(x))
     y = x[a:b].copy()
-    fo = min(int(0.06 * SR), len(y))
+    fi = min(int(0.015 * SR), len(y))               # short fade-in: no click where the take starts
+    y[:fi] *= np.linspace(0, 1, fi)
+    fo = min(int(0.09 * SR), len(y))
     y[-fo:] *= np.linspace(1, 0, fo)
     return y
 
@@ -82,7 +124,7 @@ for it in JOB["items"]:
         for seed in (7, 11, 23, 41, 59, 73):
             torch.manual_seed(seed)
             w = model.generate(text=(f"({style_now})" if style_now else "") + c, reference_wav_path="/tmp/ref.wav",
-                               cfg_value=2.0, inference_timesteps=10)
+                               cfg_value=2.0, inference_timesteps=16)   # more steps: cleaner sound
             x = trim(np.asarray(w, dtype=np.float32))
             try:
                 sc, heard = score(x, c)
