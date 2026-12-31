@@ -700,14 +700,17 @@
         0
       ],
       "bg_motion": "calm",
-      "bg_drawn": "src/draw_pattern_bg.py illumination",
       "closing_question": false,
       "say_replace": [
         [
           "بِـ«",
           "بِ«"
         ]
-      ]
+      ],
+      "bg_ai": {
+        "seed": 2606,
+        "prompt": "cinematic view high above a calm sea of soft white clouds at early dawn, warm golden sunlight rays breaking through from above and spreading gently, soft glowing haze, serene, pure and majestic, pale gold and soft sky blue colors, smooth and clean, photorealistic, ultra detailed, no people, no faces, no text, no letters, no buildings, no patterns, no ornaments, large calm empty space in the center of the frame"
+      }
     },
     {
       "id": "rida-001",
@@ -728,8 +731,11 @@
       "mood": "calm",
       "font": "amiri",
       "bg_motion": "calm",
-      "bg_drawn": "src/draw_pattern_bg.py bands",
-      "closing_question": false
+      "closing_question": false,
+      "bg_ai": {
+        "seed": 3107,
+        "prompt": "cinematic still calm lake at night under a clear starry sky, a soft silver moonlight path shimmering on the still water, thin mist floating over the surface, distant dark hills, peaceful and contemplative, deep blue and silver tones, smooth and clean, photorealistic, ultra detailed, no people, no faces, no text, no letters, no buildings, no patterns, no ornaments, large dark empty space in the center of the frame"
+      }
     }
   ],
   "basmala": true,
