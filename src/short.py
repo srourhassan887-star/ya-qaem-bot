@@ -287,9 +287,12 @@ def render(topic, cfg, font_path, bg_path, seg_wavs, chunk_log, out_path, workdi
     f_label = ImageFont.truetype(font_path, 58)
     f_small = ImageFont.truetype(font_path, 38)
     last = len(segs) - 1
+    # topic "closing_question": false -> no question for the viewers at the end (text only from his file),
+    # so the last segment is drawn like the others and the source stays on screen
+    q = last if topic.get("closing_question", True) else None
     layouts = []
     for k, s in enumerate(segs):
-        big = k == 0 or k == last              # the narration and the closing question are large
+        big = k == 0 or k == q                 # the narration and the closing question are large
         layouts.append(Words(s, font_path, 92 if big else 74, W - 170, H * 0.50, 6 if big else 7))
     bg = Background(bg_path, total, motion=topic.get("bg_motion", "lively"))
     label = topic.get("short_label") or topic.get("title", "")
@@ -306,10 +309,10 @@ def render(topic, cfg, font_path, bg_path, seg_wavs, chunk_log, out_path, workdi
         frame = bg.frame(t).convert("RGBA")
         k = max([i for i, s in enumerate(starts) if s - 0.05 <= t] or [0])
         _label(frame, label, f_label, 250, GOLD)
-        if source and k < last:
+        if source and k != q:
             _label(frame, source, f_small, H - 330, DIM_GOLD)
         _label(frame, channel, f_small, H - 230, DIM_GOLD)
-        layouts[k].draw(frame, t, per_seg[k], now_color=GOLD, done_color=GOLD if (k == last or k in muted) else CREAM)
+        layouts[k].draw(frame, t, per_seg[k], now_color=GOLD, done_color=GOLD if (k == q or k in muted) else CREAM)
         proc.stdin.write(frame.convert("RGB").tobytes())
     proc.stdin.close()
     proc.wait()
