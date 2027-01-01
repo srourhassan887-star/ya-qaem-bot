@@ -783,7 +783,7 @@
         "أصول الكافي، الشيخ الكليني، ج 2، ص 78 (باب الورع)"
       ],
       "short_source": "أصول الكافي، ج 2، ص 78",
-      "note": "راجع قبل الموافقة: (1) الرواية والشرح منقولين حرفياً من ملف «حكم وعلم أئمة أهل البيت» (الرواية الرابعة)، بدون أي زيادة ولا سؤال بالآخر. تغيّر بس التشكيل وشيل الأقواس حوالين «عليه السلام». (2) المصدر متل ما بالملف: الكافي ج 2، ص 78، باب الورع؛ رقم الصفحة بيختلف حسب الطبعة وما تحققت منه. (3) النبرة هادية ووقورة. (4) الخلفية واقعية متل فيديو الشجرة الفايرل: شجرة وحيدة على تلة ترابية عند الغروب مع غيوم وضو دهبي، بلا زخارف ولا أشخاص ولا كتابة.",
+      "note": "راجع قبل الموافقة: (1) الرواية والشرح منقولين حرفياً من ملف «حكم وعلم أئمة أهل البيت» (الرواية الرابعة)، بدون أي زيادة ولا سؤال بالآخر. تغيّر بس التشكيل وشيل الأقواس حوالين «عليه السلام». (2) المصدر متل ما بالملف: الكافي ج 2، ص 78، باب الورع؛ رقم الصفحة بيختلف حسب الطبعة وما تحققت منه. (3) النبرة هادية ووقورة. (4) الخلفية واقعية متل فيديو الشجرة الفايرل: شجرة زيتون وحيدة بحقل قمح دهبي على تلة عند الغروب مع غيوم وضو دافي، بلا زخارف ولا أشخاص ولا كتابة.",
       "series": "حكم وعلم أئمة أهل البيت",
       "style": "short",
       "mood": "calm",
@@ -792,7 +792,7 @@
       "closing_question": false,
       "bg_ai": {
         "seed": 4117,
-        "prompt": "tall vertical photograph of a single old gnarled tree standing alone on a rocky earthen hill at sunset, wide dark green canopy, warm golden sunlight glowing behind it through soft clouds, dramatic sky with layered warm amber and brown clouds, dry earthy ground with rocks in the foreground, rich warm earthy tones, natural and realistic, real landscape photography, cinematic, shot on a DSLR, sharp and clean, not faded, no people, no animals, no faces, no text, no letters, no patterns, no ornaments, no frame, open sky in the upper part of the frame"
+        "prompt": "tall vertical real landscape photograph of a single old olive tree standing alone in a golden wheat field on a gentle earthen hill at sunset, the low sun glowing warmly behind the tree, soft scattered clouds lit amber and gold, rich warm earthy tones, natural and realistic, cinematic landscape photography shot on a DSLR, sharp and clean, colors not faded, no people, no animals, no faces, no text, no letters, no patterns, no ornaments, no frame, open sky in the upper part of the frame"
       }
     }
   ],
