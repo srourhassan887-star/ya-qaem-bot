@@ -37,6 +37,13 @@ jobs:
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
           KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      - name: Keep the video if sending failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: /tmp/*.mp4
+          retention-days: 3
       - name: Save topic status
         run: |
           git config user.name "bot"; git config user.email "bot@users.noreply.github.com"

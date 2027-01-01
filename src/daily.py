@@ -68,12 +68,22 @@ def main():
         {"text": "✅ موافقة", "callback_data": f"ok:{topic['id']}"},
         {"text": "❌ رفض", "callback_data": f"no:{topic['id']}"},
     ]]}
-    with open(out, "rb") as v:
-        call("sendVideo",
-             {"chat_id": chat_id, "caption": caption(topic, cfg),
-              "reply_markup": json.dumps(keyboard), "supports_streaming": "true",
-              "width": 1080, "height": 1920},
-             files={"video": v}, timeout=300)
+    import time
+    print("video size MB:", round(os.path.getsize(out) / 1e6, 1), flush=True)
+    for attempt in range(4):                    # the upload can time out on a slow link: try again, do not lose the render
+        try:
+            with open(out, "rb") as v:
+                call("sendVideo",
+                     {"chat_id": chat_id, "caption": caption(topic, cfg),
+                      "reply_markup": json.dumps(keyboard), "supports_streaming": "true",
+                      "width": 1080, "height": 1920},
+                     files={"video": v}, timeout=600)
+            break
+        except Exception as e:
+            print("sendVideo attempt", attempt + 1, "failed:", repr(e)[:200], flush=True)
+            if attempt == 3:
+                raise
+            time.sleep(20 * (attempt + 1))
     send_long(chat_id, "📝 وصف تيك توك (انسخه جاهزًا):")
     send_long(chat_id, tiktok_caption(topic, cfg))
     send_long(chat_id, review_note(topic))
